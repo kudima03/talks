@@ -75,8 +75,8 @@
 
 % 3
 \begin{frame}[plain]
-  \statement{Кэш --- это \hi{согласие} отдавать \lo{устаревшие} данные ради
-    скорости. Осознанное.}
+  \statement{Кэш --- это \hi{копия} результата вместо нового вычисления.
+    Цена --- копия может \lo{отстать}.}
 \end{frame}
 
 % 4
@@ -375,65 +375,6 @@ public sealed class CatalogService(
 \end{frame}
 
 % 16
-\begin{frame}{Ключ по частям}
-  \slidetop
-  \claim{Всё, от чего зависит ответ, --- \hi{в ключе}.}
-
-  \begin{center}
-    \begin{tikzpicture}[font=\footnotesize]
-      \node[font=\ttfamily\LARGE,inner sep=0pt,anchor=west] (k1) at (0,0) {catalog};
-      \node[font=\ttfamily\LARGE,inner sep=0pt,anchor=west,text=muted] (c1) at (k1.east) {:};
-      \node[font=\ttfamily\LARGE,inner sep=0pt,anchor=west] (k2) at (c1.east) {v2};
-      \node[font=\ttfamily\LARGE,inner sep=0pt,anchor=west,text=muted] (c2) at (k2.east) {:};
-      \node[font=\ttfamily\LARGE,inner sep=0pt,anchor=west,text=accent] (k3) at (c2.east)
-        {user:\{userId\}};
-      \draw[rawbrace] ([yshift=-0.7em]k1.south east) -- ([yshift=-0.7em]k1.south west);
-      \draw[rawbrace] ([yshift=-0.7em]k2.south east) -- ([yshift=-0.7em]k2.south west);
-      \draw[rawbrace,accent] ([yshift=-0.7em]k3.south east) -- ([yshift=-0.7em]k3.south west);
-      \node[below=1.5em,align=center] at (k1.south) {что это};
-      \node[below=1.5em,align=center] at (k2.south) {версия\\формата};
-      \node[below=1.5em,align=center,text=accent] at (k3.south) {для кого};
-    \end{tikzpicture}
-  \end{center}
-
-  \slidegap
-  \begin{cbul}{accent}
-    \item версия: новый код читает по новым ключам --- выкладка без лавины
-    \item имена читаемые: в Redis их будут смотреть глазами
-    \item Redis общий --- ключ начинается с имени сервиса
-  \end{cbul}
-\end{frame}
-
-% 17
-\begin{frame}[plain]
-  \vote{Ключ \texttt{catalog}, без пользователя. Менеджер видит закупочные цены,
-    клиент --- нет. Что произойдёт?}
-\end{frame}
-
-% 18
-\begin{frame}{Чужой ответ}
-  \slidetop
-  \claim{Авторизация отработала правильно. Утечку устроил \lo{ключ}.}
-
-  \begin{center}
-    \begin{tikzpicture}[font=\footnotesize,
-      tb/.style={box,minimum width=3.4cm,minimum height=1.1cm}]
-      \node[tb] (m) at (0,0) {\textbf{менеджер}\\запросил первым};
-      \node[tb,draw=alt,line width=1.0pt] (k) at (4.8,0) {\textbf{ключ \texttt{catalog}}\\ответ менеджера, 5 минут};
-      \node[tb] (u) at (9.6,0) {\textbf{все клиенты}\\видят закупочные цены};
-      \draw[arr] (m) -- (k);
-      \draw[arrl] (k) -- (u);
-    \end{tikzpicture}
-  \end{center}
-
-  \slidegap
-  \begin{cbul}{accent}
-    \item ответ зависит от того, кто спрашивает, --- \hi{он в ключе}, всегда
-    \item кэш стоит \hi{после} авторизации, не до неё
-  \end{cbul}
-\end{frame}
-
-% 19
 \begin{frame}{Инвалидация: три стратегии}
   \slidetop
   {\renewcommand{\arraystretch}{1.55}
@@ -451,7 +392,7 @@ public sealed class CatalogService(
     изменения известны, версия --- где она и так есть. Идеального ответа нет.}
 \end{frame}
 
-% 20
+% 17
 \begin{frame}{Границы}
   \slidetop
   {\renewcommand{\arraystretch}{1.5}
@@ -467,22 +408,22 @@ public sealed class CatalogService(
   \aside{Идемпотентность и кэшируемость --- два свойства одной оси.}
 \end{frame}
 
-% 21
+% 18
 \begin{frame}[plain]
-  \keyline{Кэш --- согласие на устаревшие данные ради скорости.\\
-    Осознанное: измерено, выбран слой, в ключе всё, решён срок.}
+  \keyline{Кэш ускоряет ценой того, что копия может отстать.\\
+    Это решают осознанно: измерено, выбран слой, решён срок.}
 \end{frame}
 
 % ============================================================ 2. LOGGING ==
 \section{2. Логирование}
 
-% 22
+% 19
 \begin{frame}[plain]
   \sectionopener{2}{Логирование}{Лог пишут не на всякий случай, а чтобы
     ответить на вопрос в \hi{три часа ночи}.}
 \end{frame}
 
-% 23
+% 20
 \begin{frame}{Четыре вопроса}
   \slidetop
   \begin{center}
@@ -503,10 +444,10 @@ public sealed class CatalogService(
     ищете четыре строки среди тысяч.}
 \end{frame}
 
-% 24
-\begin{frame}{Решения, а не действия}
+% 21
+\begin{frame}{Результаты, а не действия}
   \slidetop
-  \versus{Решение}{%
+  \versus{Результат}{%
     \begin{cbul}{accent}
       \item «Заказ 42 не найден для пользователя 7»
       \item отвечает на «что решили»
@@ -525,7 +466,7 @@ public sealed class CatalogService(
     ответил вот что.}
 \end{frame}
 
-% 25
+% 22
 \begin{frame}[fragile]{Категория}
   \slidetop
   \claim{Тип логгера --- это \hi{категория}: по ней фильтруют.}
@@ -550,7 +491,7 @@ info: OrdersService.Orders.OrderService[0]
     не подменить.}
 \end{frame}
 
-% 26
+% 23
 \begin{frame}{Уровни}
   \slidetop
   {\renewcommand{\arraystretch}{1.25}
@@ -569,7 +510,7 @@ info: OrdersService.Orders.OrderService[0]
     не стоит того, чтобы разбудить дежурного, --- это \lo{не} \texttt{Error}.}
 \end{frame}
 
-% 27
+% 24
 \begin{frame}[fragile]{Уровни --- в конфигурации}
   \slidetop
 \begin{lstlisting}[style=json,basicstyle=\codesm,escapechar=|]
@@ -598,36 +539,7 @@ Logging__LogLevel__Default=Debug dotnet run
     на час --- \hi{без пересборки} и выкладки.}
 \end{frame}
 
-% 28
-\begin{frame}[fragile]{Было и стало}
-  \slidetop
-\begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
-|\mk{s1}|logger.LogInformation(
-    $"Order {order.Id} created for user {userId} in {ms} ms");
-
-|\mk{s2}|logger.LogInformation(
-    "Order {OrderId} created for user {UserId} in {ElapsedMs} ms",
-|\mk{s3}|    order.Id, userId, ms);
-\end{lstlisting}
-  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
-    \node[text=alt] at ([xshift=10.4cm]s1) {было: одна строка};
-    \node[text=accent] at ([xshift=10.4cm]s2) {стало: шаблон с именами};
-    \node at ([xshift=10.4cm]s3) {значения отдельно};
-  \end{tikzpicture}
-
-  \slidegap
-  \versus{Шаблон}{%
-    \begin{cbul}{accent}
-      \item уровень выключен --- не делает ничего
-      \item в записи поля: \texttt{OrderId}, \texttt{UserId}
-    \end{cbul}}{Интерполяция}{%
-    \begin{cbul}{alt}
-      \item строка собрана до вызова, всегда
-      \item в записи текст: только читать глазами
-    \end{cbul}}
-\end{frame}
-
-% 29
+% 25
 \begin{frame}[fragile]{Запись --- это данные}
   \slidetop
   \claim{Лог перестаёт быть текстом: его можно \hi{искать и считать}.}
@@ -649,35 +561,7 @@ $ jq '.State.ElapsedMs | numbers' app.log | jq -s 'add / length'
   \end{cbul}
 \end{frame}
 
-% 30
-\begin{frame}[fragile]{Генератор кода}
-  \slidetop
-\begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
-static partial class Log
-{
-|\mk{m1}|    [LoggerMessage(Level = LogLevel.Information,
-        Message = "Order {OrderId} created for user {UserId} in {ElapsedMs} ms")]
-|\mk{m2}|    public static partial void OrderCreated(
-        this ILogger logger, int orderId, string userId, double elapsedMs);
-}
-
-|\mk{m3}|logger.OrderCreated(order.Id, userId, ms);
-\end{lstlisting}
-  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
-    \node at ([xshift=9.2cm]m1) {объявлено один раз};
-    \node[text=accent] at ([xshift=9.2cm]m2) {тело пишет компилятор};
-    \node at ([xshift=9.2cm]m3) {вызов --- одно слово};
-  \end{tikzpicture}
-
-  \slidegap
-  \begin{cbul}{accent}
-    \item проверка уровня и форматирование без промежуточных объектов
-    \item все сообщения в одном месте --- перечень того, что сервис \hi{умеет сказать}
-    \item у сообщения может быть номер события: ищут по номеру, а не по фразе
-  \end{cbul}
-\end{frame}
-
-% 31
+% 26
 \begin{frame}{Что в логе и чего в нём нет}
   \slidetop
   \versus{Логировать}{%
@@ -701,7 +585,7 @@ static partial class Log
     хранится у третьей стороны.}
 \end{frame}
 
-% 32
+% 27
 \begin{frame}{Десять строк, один запрос}
   \slidetop
   {\renewcommand{\arraystretch}{1.2}\small
@@ -722,39 +606,7 @@ static partial class Log
     из ответа об ошибке.}
 \end{frame}
 
-% 33
-\begin{frame}[fragile]{Область}
-  \slidetop
-\begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
-|\mk{b1}|using (logger.BeginScope(
-    new Dictionary<string, object> { ["OrderId"] = orderId }))
-{
-|\mk{b2}|    logger.OrderCreated(orderId, userId, ms);
-}
-\end{lstlisting}
-  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
-    \node[text=accent] at ([xshift=9.6cm]b1) {поле для всех строк внутри};
-    \node at ([xshift=9.6cm]b2) {любой класс, любой уровень};
-  \end{tikzpicture}
-
-\begin{lstlisting}[style=term,basicstyle=\termsm,escapechar=`]
-$ jq -c 'select(.EventId == 0) | .Scopes[] | del(.Message, .ParentId)' app.log
-`\mk{b3}`{"SpanId":"abc15d1efe7e7268","TraceId":"ada2952ebd54d8219ea277f76698308f"}
-{"ConnectionId":"0HNQ0G6CDUHAJ"}
-`\mk{b4}`{"RequestId":"0HNQ0G6CDUHAJ:00000001","RequestPath":"/orders/42"}
-`\mk{b5}`{"OrderId":42}
-\end{lstlisting}
-  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
-    \draw[rawbrace] ([xshift=10.35cm,yshift=0.35em]b3) -- ([xshift=10.35cm,yshift=-0.3em]b4);
-    \node at ([xshift=10.6cm]$(b3)!0.5!(b4)$) {открыл фреймворк};
-    \node[text=accent] at ([xshift=10.6cm]b5) {открыли вы};
-  \end{tikzpicture}
-
-  \aside{Область переживает \texttt{await}: она течёт с асинхронной цепочкой, а
-    не с потоком. Область на запрос и на операцию --- не на итерацию цикла.}
-\end{frame}
-
-% 34
+% 28
 \begin{frame}{Куда всё это пишется}
   \slidetop
   \claim{Логи --- это \hi{поток событий}, а не файлы.}
@@ -778,28 +630,28 @@ $ jq -c 'select(.EventId == 0) | .Scopes[] | del(.Message, .ParentId)' app.log
   \end{cbul}
 \end{frame}
 
-% 35
+% 29
 \begin{frame}[plain]
   \keyline{Лог отвечает на четыре вопроса.\\
-    Он структурный, связан областями, и в нём нет ничего, что нельзя показать
+    Он структурный, строки связаны одним идентификатором, и в нём нет ничего, что нельзя показать
     незнакомцу.}
 \end{frame}
 
 % ====================================================== 3. OBSERVABILITY ==
 \section{3. Наблюдаемость}
 
-% 36
+% 30
 \begin{frame}[plain]
   \sectionopener{3}{Наблюдаемость}{\hi{Логи} --- что случилось, \hi{метрики} ---
     сколько и как часто, \hi{трейсы} --- где потратили время.}
 \end{frame}
 
-% 37
+% 31
 \begin{frame}[plain]
   \vote{Запрос занял три секунды. Где именно?}
 \end{frame}
 
-% 38
+% 32
 \begin{frame}{Три сигнала}
   \slidetop
   {\renewcommand{\arraystretch}{1.55}
@@ -818,7 +670,7 @@ $ jq -c 'select(.EventId == 0) | .Scopes[] | del(.Message, .ParentId)' app.log
     приблизительно. Нужны \hi{все три}: они отвечают на разные вопросы.}
 \end{frame}
 
-% 39
+% 33
 \begin{frame}{OpenTelemetry}
   \slidetop
   \claim{Инструментируем \hi{один раз}, экспортируем куда угодно.}
@@ -846,43 +698,49 @@ $ jq -c 'select(.EventId == 0) | .Scopes[] | del(.Message, .ParentId)' app.log
     систему хранения --- поменяли адрес, код \hi{не тронут}.}
 \end{frame}
 
-% 40
-\begin{frame}[fragile]{Регистрация}
-  \vspace{0.3em}
-\begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
-builder.Services.AddOpenTelemetry()
-|\mk{t1}|    .ConfigureResource(r => r.AddService("orders-service"))
-    .WithTracing(tracing => tracing
-|\mk{t2}|        .AddAspNetCoreInstrumentation()
-|\mk{t3}|        .AddHttpClientInstrumentation()
-|\mk{t4}|        .AddSource("OrdersService")
-|\mk{t5}|        .AddOtlpExporter())
-    .WithMetrics(metrics => metrics
-        .AddAspNetCoreInstrumentation()
-        .AddHttpClientInstrumentation()
-|\mk{t6}|        .AddRuntimeInstrumentation()
-|\mk{t7}|        .AddMeter("OrdersService")
-        .AddOtlpExporter());
+% 34
+\begin{frame}{Как это работает в сервисе}
+  \slidetop
+  \claim{Платформа размечена заранее. OpenTelemetry \hi{подписывается} и
+    отправляет.}
 
-|\mk{t8}|builder.Logging.AddOpenTelemetry(
-    logging => logging.AddOtlpExporter());
-\end{lstlisting}
-  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
-    \node at ([xshift=9.6cm]t1) {имя сервиса};
-    \node at ([xshift=9.6cm]t2) {входящие запросы};
-    \node at ([xshift=9.6cm]t3) {исходящие вызовы};
-    \node at ([xshift=9.6cm]t4) {свои отрезки};
-    \node[text=accent] at ([xshift=9.6cm]t5) {адрес --- из окружения};
-    \node at ([xshift=9.6cm]t6) {рантайм};
-    \node at ([xshift=9.6cm]t7) {свои метрики};
-    \node[text=accent] at ([xshift=9.6cm]t8) {и логи туда же};
-  \end{tikzpicture}
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize,
+      tb/.style={box,minimum width=2.75cm,minimum height=2.3cm}]
+      \node[tb] (a) at (0,0) {\textbf{источники}\\[0.3em]ASP.NET Core\\HttpClient\\драйвер базы\\ваш код};
+      \node[tb] (b) at (3.55,0) {\textbf{типы платформы}\\[0.3em]\texttt{Activity}\\\texttt{Meter}\\\texttt{ILogger}};
+      \node[tb,draw=accent,line width=1.0pt] (c) at (7.1,0) {\textbf{OpenTelemetry}\\[0.3em]подписка по имени\\сэмплирование\\пакеты};
+      \node[tb] (d) at (10.65,0) {\textbf{экспорт}\\[0.3em]OTLP\\адрес ---\\из окружения};
+      \draw[arr] (a) -- (b);
+      \draw[arra] (b) -- (c);
+      \draw[arr] (c) -- (d);
+    \end{tikzpicture}
+  \end{center}
 
-  \aside{Ни строки в вашем коде: запрос --- отрезок, вызов клиента ---
-    \hi{дочерний} отрезок.}
+  \slidegap
+  \aside{Пока никто не слушает, отрезок даже не создаётся. Код знает только
+    типы платформы: систему хранения меняют, \hi{не трогая} его.}
 \end{frame}
 
-% 41
+% 35
+\begin{frame}{Что даёт без строки кода}
+  \slidetop
+  {\renewcommand{\arraystretch}{1.45}
+  \begin{tabular}{@{}L{3.6cm}L{9.6cm}@{}}
+    \hi{\textbf{входящий запрос}} & отрезок: метод, путь, статус, длительность \\
+    \hi{\textbf{исходящий вызов}} & дочерний отрезок и \texttt{traceparent} в заголовке \\
+    \hi{\textbf{запрос к базе}}   & отрезок с текстом запроса без параметров \\
+    \hi{\textbf{длительности}}    & гистограммы --- отсюда процентили \\
+    \hi{\textbf{рантайм}}         & сборщик мусора, пул потоков, исключения \\
+    \hi{\textbf{логи}}            & с идентификатором трейса и отрезка \\
+  \end{tabular}}
+
+  \slidegap
+  \aside{Зарегистрировали --- и водопад появился. Свои отрезки и счётчики ---
+    только там, где вопрос задают \hi{регулярно}.}
+\end{frame}
+
+% 36
 \begin{frame}{Трейсы: водопад}
   \slidetop
   \claim{Вопрос «где» отвечается \hi{картинкой}, а не арифметикой по строкам.}
@@ -910,7 +768,27 @@ builder.Services.AddOpenTelemetry()
     метод, путь, статус, адрес базы --- одинаковые для всех языков.}
 \end{frame}
 
-% 42
+% 37
+\begin{frame}{Трейсы: из чего отрезок}
+  \slidetop
+  \claim{Дерево собирают \hi{по ссылке на родителя} --- из любых сервисов, в
+    любом порядке.}
+
+  {\renewcommand{\arraystretch}{1.45}
+  \begin{tabular}{@{}L{4.6cm}L{8.6cm}@{}}
+    \hi{\textbf{идентификатор трейса}}  & общий для всего дерева \\
+    \hi{\textbf{идентификаторы отрезка и родителя}} & по ним собирают дерево \\
+    \textbf{имя, начало, длительность}  & полоска на водопаде \\
+    \textbf{атрибуты}                   & стандартные и ваши \\
+    \textbf{статус и события}           & ошибка, исключение с отметкой времени \\
+  \end{tabular}}
+
+  \slidegap
+  \aside{Свой отрезок --- вокруг логики, которую хотят видеть отдельно.
+    Отрезок на каждый метод --- \lo{шум}, как «вошёл в метод» в логе.}
+\end{frame}
+
+% 38
 \begin{frame}{Трейсы: сэмплирование}
   \slidetop
   \claim{Записывают \hi{долю} запросов: трейс целый или никакой.}
@@ -928,35 +806,7 @@ builder.Services.AddOpenTelemetry()
   \aside{Метрики не сэмплируют никогда: они и так дешёвые.}
 \end{frame}
 
-% 43
-\begin{frame}[fragile]{Трейсы: свой отрезок}
-  \slidetop
-\begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
-static class Telemetry
-{
-|\mk{y1}|    public static readonly ActivitySource Source =
-        new("OrdersService");
-}
-
-|\mk{y2}|using (var activity =
-    Telemetry.Source.StartActivity("pricing.calculate"))
-{
-|\mk{y3}|    activity?.SetTag("order.id", orderId);
-    // ...
-}
-\end{lstlisting}
-  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
-    \node at ([xshift=9.6cm]y1) {один на сервис};
-    \node[text=accent] at ([xshift=9.6cm]y2) {отрезок вокруг логики};
-    \node at ([xshift=9.6cm]y3) {\texttt{?}: отрезка может не быть};
-  \end{tikzpicture}
-
-  \slidegap
-  \aside{Только типы платформы: OpenTelemetry подхватывает источник \hi{по
-    имени}. Отрезок на каждый метод --- шум, как «вошёл в метод» в логе.}
-\end{frame}
-
-% 44
+% 39
 \begin{frame}{Распространение контекста}
   \slidetop
   \begin{center}
@@ -982,7 +832,27 @@ static class Telemetry
   \end{cbul}
 \end{frame}
 
-% 45
+% 40
+\begin{frame}{Метрики: как устроены}
+  \slidetop
+  \claim{Складывают в памяти, отправляют \hi{итог} раз в интервал.}
+
+  {\renewcommand{\arraystretch}{1.45}
+  \begin{tabular}{@{}L{2.8cm}L{4.2cm}L{5.6cm}@{}}
+    & \colhead{accent}{что это} & \colhead{accent}{пример} \\
+    \textbf{счётчик}    & только растёт             & запросы, ошибки, заказы \\
+    \textbf{гистограмма} & распределение по корзинам & длительность --- процентили \\
+    \textbf{датчик}     & текущее значение          & длина очереди, память \\
+  \end{tabular}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Тысяча запросов за минуту --- не тысяча записей, а одно число и одна
+    гистограмма. Поэтому метрики \hi{дешёвые}.}
+\end{frame}
+
+% 41
 \begin{frame}{Метрики: кардинальность}
   \slidetop
   \claim{Каждое сочетание атрибутов --- \hi{отдельный} временной ряд.}
@@ -1006,33 +876,7 @@ static class Telemetry
     \lo{не} в метриках.}
 \end{frame}
 
-% 46
-\begin{frame}[fragile]{Метрики: свой счётчик}
-  \slidetop
-\begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
-static class Telemetry
-{
-|\mk{z1}|    public static readonly Meter Meter =
-        new("OrdersService");
-|\mk{z2}|    public static readonly Counter<long> OrdersCreated =
-        Meter.CreateCounter<long>("orders.created");
-}
-
-|\mk{z3}|Telemetry.OrdersCreated.Add(1,
-    new KeyValuePair<string, object?>("payment", "card"));
-\end{lstlisting}
-  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
-    \node at ([xshift=10.0cm]z1) {один на сервис};
-    \node at ([xshift=10.0cm]z2) {счётчик};
-    \node[text=accent] at ([xshift=10.0cm]z3) {атрибут: три значения};
-  \end{tikzpicture}
-
-  \slidegap
-  \aside{Система хранения нарисует график созданных заказов \hi{по типам
-    оплаты}.}
-\end{frame}
-
-% 47
+% 42
 \begin{frame}{Мониторинг и наблюдаемость}
   \slidetop
   \versus{Наблюдаемость}{%
@@ -1057,7 +901,7 @@ static class Telemetry
     перевыложим».}
 \end{frame}
 
-% 48
+% 43
 \begin{frame}{Какой сигнал}
   \slidetop
   {\renewcommand{\arraystretch}{1.5}
@@ -1079,7 +923,7 @@ static class Telemetry
   \aside{Четыре графика на одной панели, одинаковой для всех сервисов.}
 \end{frame}
 
-% 49
+% 44
 \begin{frame}[plain]
   \keyline{Три сигнала, один идентификатор, одна разметка.\\
     Наблюдаемость --- когда от любого симптома можно дойти до причины.}
@@ -1088,13 +932,13 @@ static class Telemetry
 % ============================================================= 4. ASPIRE ==
 \section{4. Оркестрация локального окружения}
 
-% 50
+% 45
 \begin{frame}[plain]
   \sectionopener{4}{Оркестрация локального окружения}{Сервис, база и Redis
     \hi{одной командой} --- и всё это видно в одном окне.}
 \end{frame}
 
-% 51
+% 46
 \begin{frame}{Два способа}
   \slidetop
   \versus{Docker Compose}{%
@@ -1120,7 +964,7 @@ static class Telemetry
     про связи между частями.}
 \end{frame}
 
-% 52
+% 47
 \begin{frame}[fragile]{Docker Compose}
   \slidetop
   \begin{columns}[T,onlytextwidth]
@@ -1160,7 +1004,7 @@ services:
   \end{columns}
 \end{frame}
 
-% 53
+% 48
 \begin{frame}[fragile]{Хост приложения}
   \slidetop
   \claim{Система описана \hi{кодом}, в отдельном проекте.}
@@ -1190,7 +1034,7 @@ builder.AddProject<Projects.OrdersService>("orders")
     \texttt{orders} приходят через окружение.}
 \end{frame}
 
-% 54
+% 49
 \begin{frame}{Что делает хост}
   \slidetop
   \claim{Всё, что вы делали бы руками в пяти терминалах.}
@@ -1211,7 +1055,7 @@ builder.AddProject<Projects.OrdersService>("orders")
   \end{tabular}}
 \end{frame}
 
-% 55
+% 50
 \begin{frame}[fragile]{Умолчания и интеграции}
   \slidetop
 \begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
@@ -1237,7 +1081,7 @@ builder.AddProject<Projects.OrdersService>("orders")
     \end{cbul}}
 \end{frame}
 
-% 56
+% 51
 \begin{frame}{Панель}
   \slidetop
   \claim{Трейсы своего сервиса --- на \hi{второй минуте}, без инфраструктуры.}
@@ -1255,7 +1099,7 @@ builder.AddProject<Projects.OrdersService>("orders")
     настоящая система хранения сигналов. И нужен запущенный движок контейнеров.}
 \end{frame}
 
-% 57
+% 52
 \begin{frame}[plain]
   \keyline{Система описана кодом и поднята одной командой.\\
     Наблюдаемость --- с первого дня, а не после первого инцидента.}
