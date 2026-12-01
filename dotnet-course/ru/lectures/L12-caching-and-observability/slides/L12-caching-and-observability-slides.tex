@@ -75,16 +75,11 @@
 
 % 3
 \begin{frame}[plain]
-  \vote{Что такое кэш?}
-\end{frame}
-
-% 4
-\begin{frame}[plain]
   \statement{Кэш --- это \hi{согласие} отдавать \lo{устаревшие} данные ради
     скорости. Осознанное.}
 \end{frame}
 
-% 5
+% 4
 \begin{frame}{Цена и выгода}
   \slidetop
   \versus{Получаем}{%
@@ -108,7 +103,7 @@
     «изменил, а вижу старое».}
 \end{frame}
 
-% 6
+% 5
 \begin{frame}{Что кэшируют}
   \slidetop
   \versus{Кэшируют}{%
@@ -131,28 +126,78 @@
     нагрузки, 10\,\% --- кэш надо убирать.}
 \end{frame}
 
-% 7
-\begin{frame}{Лестница}
+% 6
+\begin{frame}{Пять видов кэша}
   \slidetop
-  {\renewcommand{\arraystretch}{1.55}
-  \begin{tabular}{@{}L{2.4cm}L{3.3cm}L{2.7cm}L{3.5cm}@{}}
+  {\renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{@{}L{2.9cm}L{3.2cm}L{2.9cm}L{3.6cm}@{}}
     & \colhead{accent}{где лежит} & \colhead{accent}{кто видит}
       & \colhead{alt}{когда ломается} \\
-    \textbf{кэш ответа}   & ответ целиком, на границе & все клиенты
+    \textbf{заголовки HTTP} & у клиента и прокси        & клиент
+      & срок отдан --- не отозвать \\
+    \textbf{кэш ответа}     & ответ целиком, на границе & все клиенты
       & ответ зависит от пользователя \\
-    \textbf{в памяти}     & куча процесса             & один экземпляр
+    \textbf{в памяти}       & куча процесса             & один экземпляр
       & экземпляров два \\
-    \textbf{Redis}        & отдельный сервис          & все экземпляры
+    \textbf{Redis}          & отдельный сервис          & все экземпляры
       & сеть и сериализация \\
-    \hi{\textbf{гибридный}} & память поверх Redis     & экземпляр и все
+    \hi{\textbf{гибридный}} & память поверх Redis       & экземпляр и все
       & локальная копия отстала \\
   \end{tabular}}
 
   \slidegap
-  \aside{Четыре ступени --- четыре ответа на вопрос «где лежит и кто видит».}
+  \aside{Пять ответов на вопрос «где лежит и кто видит».}
+\end{frame}
+
+% 7
+\begin{frame}{Слои, а не альтернативы}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize,
+      tb/.style={box,minimum width=2.75cm,minimum height=1.15cm}]
+      \node[tb] (a) at (0,0)    {\textbf{клиент, прокси}\\заголовки HTTP};
+      \node[tb] (b) at (3.55,0) {\textbf{кэш ответа}\\до обработчика};
+      \node[tb] (c) at (7.1,0)  {\textbf{гибридный кэш}\\память и Redis};
+      \node[tb,draw=accent,line width=1.0pt] (d) at (10.65,0) {\textbf{база}\\малая часть};
+      \draw[arr] (a) -- (b);
+      \draw[arr] (b) -- (c);
+      \draw[arr] (c) -- (d);
+      \node[below=0.5em,text=muted,font=\scriptsize] at (a.south) {запрос не пришёл};
+      \node[below=0.5em,text=muted,font=\scriptsize] at (b.south) {не дошёл до кода};
+      \node[below=0.5em,text=muted,font=\scriptsize] at (c.south) {не дошёл до базы};
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \claim{Каждый слой ловит \hi{свою долю} запросов.}
+
+  \aside{Ошибка на любом слое одна и та же --- старое или чужое. И лечится
+    одним и тем же: \hi{ключом и сроком}.}
 \end{frame}
 
 % 8
+\begin{frame}{Заголовки HTTP}
+  \slidetop
+  \claim{Кэш у клиента и прокси --- \hi{ни байта} вашей памяти.}
+
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize]
+      \node[box,minimum width=2.6cm,minimum height=2.6cm] (c) at (0,0) {клиент\\или прокси};
+      \node[box,minimum width=2.6cm,minimum height=2.6cm] (s) at (9.4,0) {сервис};
+      \draw[arr] ([yshift=0.85cm]s.west) -- node[above] {\texttt{200} и тело,
+        \texttt{ETag: "v7"}} ([yshift=0.85cm]c.east);
+      \draw[arr] (c.east) -- node[above] {\texttt{If-None-Match: "v7"}} (s.west);
+      \draw[arra] ([yshift=-0.85cm]s.west) -- node[above,text=accent]
+        {\texttt{304 Not Modified}, без тела} ([yshift=-0.85cm]c.east);
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \aside{Экономия и на вычислении, и на передаче. Цена --- считать отпечаток:
+    нужна версия данных.}
+\end{frame}
+
+% 9
 \begin{frame}[fragile]{Кэш ответа}
   \slidetop
   \claim{Копия уходит в сокет, \hi{не доходя} до обработчика.}
@@ -180,28 +225,6 @@ app.MapGet("/products", () => catalog.All())
     \texttt{Authorization} \lo{не кэшируется}: отдать чужой ответ --- утечка.}
 \end{frame}
 
-% 9
-\begin{frame}{Нулевая ступень: заголовки HTTP}
-  \slidetop
-  \claim{Кэш у клиента и прокси --- \hi{ни байта} вашей памяти.}
-
-  \begin{center}
-    \begin{tikzpicture}[font=\footnotesize]
-      \node[box,minimum width=2.6cm,minimum height=2.6cm] (c) at (0,0) {клиент\\или прокси};
-      \node[box,minimum width=2.6cm,minimum height=2.6cm] (s) at (9.4,0) {сервис};
-      \draw[arr] ([yshift=0.85cm]s.west) -- node[above] {\texttt{200} и тело,
-        \texttt{ETag: "v7"}} ([yshift=0.85cm]c.east);
-      \draw[arr] (c.east) -- node[above] {\texttt{If-None-Match: "v7"}} (s.west);
-      \draw[arra] ([yshift=-0.85cm]s.west) -- node[above,text=accent]
-        {\texttt{304 Not Modified}, без тела} ([yshift=-0.85cm]c.east);
-    \end{tikzpicture}
-  \end{center}
-
-  \slidegap
-  \aside{Экономия и на вычислении, и на передаче. Цена --- считать отпечаток:
-    нужна версия данных.}
-\end{frame}
-
 % 10
 \begin{frame}{Кэш в памяти}
   \slidetop
@@ -227,12 +250,6 @@ app.MapGet("/products", () => catalog.All())
 \end{frame}
 
 % 11
-\begin{frame}[plain]
-  \vote{Два экземпляра за балансировщиком. Профиль изменили на первом.
-    Следующий запрос попал на второй. Что он увидит?}
-\end{frame}
-
-% 12
 \begin{frame}{Состояние в памяти экземпляра}
   \slidetop
   \begin{center}
@@ -257,7 +274,7 @@ app.MapGet("/products", () => catalog.All())
   \end{cbul}
 \end{frame}
 
-% 13
+% 12
 \begin{frame}{Распределённый кэш: Redis}
   \slidetop
   \claim{Положил один --- прочитал \hi{любой}. Сбросил один --- нет ни у кого.}
@@ -275,7 +292,7 @@ app.MapGet("/products", () => catalog.All())
     что \lo{можно потерять}.}
 \end{frame}
 
-% 14
+% 13
 \begin{frame}{Гибридный кэш}
   \slidetop
   \claim{Локальный кэш в памяти \hi{поверх} распределённого.}
@@ -300,7 +317,7 @@ app.MapGet("/products", () => catalog.All())
     локально. Цена --- снова состояние в памяти экземпляра.}
 \end{frame}
 
-% 15
+% 14
 \begin{frame}[fragile]{HybridCache}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
@@ -333,7 +350,7 @@ public sealed class CatalogService(
   \aside{Первый вызов идёт в хранилище, следующие пять минут --- в кэш.}
 \end{frame}
 
-% 16
+% 15
 \begin{frame}{Защита от лавины}
   \slidetop
   \claim{Тысяча одновременных промахов --- \hi{один} вызов фабрики.}
@@ -357,7 +374,7 @@ public sealed class CatalogService(
     всех: \hi{record}, и никаких правок после получения.}
 \end{frame}
 
-% 17
+% 16
 \begin{frame}{Ключ по частям}
   \slidetop
   \claim{Всё, от чего зависит ответ, --- \hi{в ключе}.}
@@ -387,13 +404,13 @@ public sealed class CatalogService(
   \end{cbul}
 \end{frame}
 
-% 18
+% 17
 \begin{frame}[plain]
   \vote{Ключ \texttt{catalog}, без пользователя. Менеджер видит закупочные цены,
     клиент --- нет. Что произойдёт?}
 \end{frame}
 
-% 19
+% 18
 \begin{frame}{Чужой ответ}
   \slidetop
   \claim{Авторизация отработала правильно. Утечку устроил \lo{ключ}.}
@@ -416,7 +433,7 @@ public sealed class CatalogService(
   \end{cbul}
 \end{frame}
 
-% 20
+% 19
 \begin{frame}{Инвалидация: три стратегии}
   \slidetop
   {\renewcommand{\arraystretch}{1.55}
@@ -434,33 +451,7 @@ public sealed class CatalogService(
     изменения известны, версия --- где она и так есть. Идеального ответа нет.}
 \end{frame}
 
-% 21
-\begin{frame}{Слои, а не альтернативы}
-  \slidetop
-  \begin{center}
-    \begin{tikzpicture}[font=\footnotesize,
-      tb/.style={box,minimum width=2.75cm,minimum height=1.15cm}]
-      \node[tb] (a) at (0,0)    {\textbf{клиент, прокси}\\заголовки HTTP};
-      \node[tb] (b) at (3.55,0) {\textbf{кэш ответа}\\до обработчика};
-      \node[tb] (c) at (7.1,0)  {\textbf{гибридный кэш}\\память и Redis};
-      \node[tb,draw=accent,line width=1.0pt] (d) at (10.65,0) {\textbf{база}\\малая часть};
-      \draw[arr] (a) -- (b);
-      \draw[arr] (b) -- (c);
-      \draw[arr] (c) -- (d);
-      \node[below=0.5em,text=muted,font=\scriptsize] at (a.south) {запрос не пришёл};
-      \node[below=0.5em,text=muted,font=\scriptsize] at (b.south) {не дошёл до кода};
-      \node[below=0.5em,text=muted,font=\scriptsize] at (c.south) {не дошёл до базы};
-    \end{tikzpicture}
-  \end{center}
-
-  \slidegap
-  \claim{Каждый слой ловит \hi{свою долю} запросов.}
-
-  \aside{Ошибка на любом слое одна и та же --- старое или чужое. И лечится
-    одним и тем же: \hi{ключом и сроком}.}
-\end{frame}
-
-% 22
+% 20
 \begin{frame}{Границы}
   \slidetop
   {\renewcommand{\arraystretch}{1.5}
@@ -476,28 +467,22 @@ public sealed class CatalogService(
   \aside{Идемпотентность и кэшируемость --- два свойства одной оси.}
 \end{frame}
 
-% 23
+% 21
 \begin{frame}[plain]
   \keyline{Кэш --- согласие на устаревшие данные ради скорости.\\
-    Осознанное: измерено, выбрана ступень, в ключе всё, решён срок.}
+    Осознанное: измерено, выбран слой, в ключе всё, решён срок.}
 \end{frame}
 
 % ============================================================ 2. LOGGING ==
 \section{2. Логирование}
 
-% 24
+% 22
 \begin{frame}[plain]
   \sectionopener{2}{Логирование}{Лог пишут не на всякий случай, а чтобы
     ответить на вопрос в \hi{три часа ночи}.}
 \end{frame}
 
-% 25
-\begin{frame}[plain]
-  \vote{Три часа ночи. Пользователь говорит, что его заказ пропал. Какой
-    вопрос вы задаёте логам?}
-\end{frame}
-
-% 26
+% 23
 \begin{frame}{Четыре вопроса}
   \slidetop
   \begin{center}
@@ -518,7 +503,7 @@ public sealed class CatalogService(
     ищете четыре строки среди тысяч.}
 \end{frame}
 
-% 27
+% 24
 \begin{frame}{Решения, а не действия}
   \slidetop
   \versus{Решение}{%
@@ -540,7 +525,7 @@ public sealed class CatalogService(
     ответил вот что.}
 \end{frame}
 
-% 28
+% 25
 \begin{frame}[fragile]{Категория}
   \slidetop
   \claim{Тип логгера --- это \hi{категория}: по ней фильтруют.}
@@ -565,7 +550,7 @@ info: OrdersService.Orders.OrderService[0]
     не подменить.}
 \end{frame}
 
-% 29
+% 26
 \begin{frame}{Уровни}
   \slidetop
   {\renewcommand{\arraystretch}{1.25}
@@ -584,7 +569,7 @@ info: OrdersService.Orders.OrderService[0]
     не стоит того, чтобы разбудить дежурного, --- это \lo{не} \texttt{Error}.}
 \end{frame}
 
-% 30
+% 27
 \begin{frame}[fragile]{Уровни --- в конфигурации}
   \slidetop
 \begin{lstlisting}[style=json,basicstyle=\codesm,escapechar=|]
@@ -613,7 +598,7 @@ Logging__LogLevel__Default=Debug dotnet run
     на час --- \hi{без пересборки} и выкладки.}
 \end{frame}
 
-% 31
+% 28
 \begin{frame}[fragile]{Было и стало}
   \slidetop
 \begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
@@ -642,7 +627,7 @@ Logging__LogLevel__Default=Debug dotnet run
     \end{cbul}}
 \end{frame}
 
-% 32
+% 29
 \begin{frame}[fragile]{Запись --- это данные}
   \slidetop
   \claim{Лог перестаёт быть текстом: его можно \hi{искать и считать}.}
@@ -664,7 +649,7 @@ $ jq '.State.ElapsedMs | numbers' app.log | jq -s 'add / length'
   \end{cbul}
 \end{frame}
 
-% 33
+% 30
 \begin{frame}[fragile]{Генератор кода}
   \slidetop
 \begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
@@ -692,7 +677,7 @@ static partial class Log
   \end{cbul}
 \end{frame}
 
-% 34
+% 31
 \begin{frame}{Что в логе и чего в нём нет}
   \slidetop
   \versus{Логировать}{%
@@ -716,13 +701,7 @@ static partial class Log
     хранится у третьей стороны.}
 \end{frame}
 
-% 35
-\begin{frame}[plain]
-  \vote{На уровне отладки логируется объект пользователя целиком. В проде
-    отладка выключена. Всё безопасно?}
-\end{frame}
-
-% 36
+% 32
 \begin{frame}{Десять строк, один запрос}
   \slidetop
   {\renewcommand{\arraystretch}{1.2}\small
@@ -743,7 +722,7 @@ static partial class Log
     из ответа об ошибке.}
 \end{frame}
 
-% 37
+% 33
 \begin{frame}[fragile]{Область}
   \slidetop
 \begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
@@ -775,7 +754,7 @@ $ jq -c 'select(.EventId == 0) | .Scopes[] | del(.Message, .ParentId)' app.log
     не с потоком. Область на запрос и на операцию --- не на итерацию цикла.}
 \end{frame}
 
-% 38
+% 34
 \begin{frame}{Куда всё это пишется}
   \slidetop
   \claim{Логи --- это \hi{поток событий}, а не файлы.}
@@ -799,7 +778,7 @@ $ jq -c 'select(.EventId == 0) | .Scopes[] | del(.Message, .ParentId)' app.log
   \end{cbul}
 \end{frame}
 
-% 39
+% 35
 \begin{frame}[plain]
   \keyline{Лог отвечает на четыре вопроса.\\
     Он структурный, связан областями, и в нём нет ничего, что нельзя показать
@@ -809,18 +788,18 @@ $ jq -c 'select(.EventId == 0) | .Scopes[] | del(.Message, .ParentId)' app.log
 % ====================================================== 3. OBSERVABILITY ==
 \section{3. Наблюдаемость}
 
-% 40
+% 36
 \begin{frame}[plain]
   \sectionopener{3}{Наблюдаемость}{\hi{Логи} --- что случилось, \hi{метрики} ---
     сколько и как часто, \hi{трейсы} --- где потратили время.}
 \end{frame}
 
-% 41
+% 37
 \begin{frame}[plain]
   \vote{Запрос занял три секунды. Где именно?}
 \end{frame}
 
-% 42
+% 38
 \begin{frame}{Три сигнала}
   \slidetop
   {\renewcommand{\arraystretch}{1.55}
@@ -839,60 +818,7 @@ $ jq -c 'select(.EventId == 0) | .Scopes[] | del(.Message, .ParentId)' app.log
     приблизительно. Нужны \hi{все три}: они отвечают на разные вопросы.}
 \end{frame}
 
-% 43
-\begin{frame}{Водопад}
-  \slidetop
-  \claim{Вопрос «где» отвечается \hi{картинкой}, а не арифметикой по строкам.}
-
-  \begin{center}
-    \begin{tikzpicture}[font=\scriptsize,x=3.1cm,y=0.62cm]
-      \foreach \x in {0,1,2,3} {
-        \draw[hairline,line width=0.4pt] (\x,0.6) -- (\x,-3.7);
-        \node[text=muted,above] at (\x,0.6) {\x\ с};
-      }
-      \fill[codebg,draw=hairline,line width=0.6pt] (0,0.25) rectangle (3,-0.25);
-      \node[anchor=east] at (-0.05,0) {\texttt{GET /orders/42}};
-      \fill[codebg,draw=hairline,line width=0.6pt] (0.03,-0.75) rectangle (2.97,-1.25);
-      \node[anchor=east] at (-0.05,-1) {обработчик};
-      \fill[accent] (0.06,-1.75) rectangle (0.26,-2.25);
-      \node[anchor=east] at (-0.05,-2) {\texttt{SELECT orders}};
-      \node[anchor=west,text=accent] at (0.28,-2) {0,2 с};
-      \fill[alt] (0.3,-2.75) rectangle (2.8,-3.25);
-      \node[anchor=east] at (-0.05,-3) {\texttt{GET rates}};
-      \node[anchor=west,text=alt] at (2.82,-3) {\textbf{2,5 с}};
-    \end{tikzpicture}
-  \end{center}
-
-  \aside{Отрезок --- span, дерево --- trace. У отрезков стандартные атрибуты:
-    метод, путь, статус, адрес базы --- одинаковые для всех языков.}
-\end{frame}
-
-% 44
-\begin{frame}{Мониторинг и наблюдаемость}
-  \slidetop
-  \versus{Наблюдаемость}{%
-    \begin{cbul}{accent}
-      \item вопросы, которые вы \hi{не задавали}
-      \item данные с контекстом, резать в любом направлении
-      \item переходы между сигналами по \texttt{TraceId}
-      \item от симптома --- к причине
-    \end{cbul}}{Мониторинг}{%
-    \begin{cbul}{alt}
-      \item вопросы, заданные заранее
-      \item график и порог оповещения
-      \item ловит известное
-      \item часть наблюдаемости
-    \end{cbul}}
-
-  \slidegap
-  \hrulethin{0.42}
-  \rulegap
-  \aside{Оповещение $\to$ график $\to$ трейсы за этот момент $\to$ логи по
-    \texttt{TraceId}. Причина найдена за пять минут, без «добавим логов и
-    перевыложим».}
-\end{frame}
-
-% 45
+% 39
 \begin{frame}{OpenTelemetry}
   \slidetop
   \claim{Инструментируем \hi{один раз}, экспортируем куда угодно.}
@@ -920,7 +846,7 @@ $ jq -c 'select(.EventId == 0) | .Scopes[] | del(.Message, .ParentId)' app.log
     систему хранения --- поменяли адрес, код \hi{не тронут}.}
 \end{frame}
 
-% 46
+% 40
 \begin{frame}[fragile]{Регистрация}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
@@ -956,41 +882,60 @@ builder.Services.AddOpenTelemetry()
     \hi{дочерний} отрезок.}
 \end{frame}
 
-% 47
-\begin{frame}{Цена}
+% 41
+\begin{frame}{Трейсы: водопад}
   \slidetop
-  \versus{Трейсы сэмплируют}{%
-    \begin{cbul}{accent}
-      \item отрезок --- объект и экспорт по сети
-      \item записывают долю: скажем, 10\,\%
-      \item решение в начале --- на всю цепочку
-      \item в конце: все медленные и с ошибками
-    \end{cbul}}{Метрики: кардинальность}{%
-    \begin{cbul}{alt}
-      \item сочетание атрибутов --- отдельный ряд
-      \item тип оплаты --- три ряда
-      \item идентификатор пользователя --- миллион
-      \item в атрибутах --- десятки значений
-    \end{cbul}}
+  \claim{Вопрос «где» отвечается \hi{картинкой}, а не арифметикой по строкам.}
+
+  \begin{center}
+    \begin{tikzpicture}[font=\scriptsize,x=3.1cm,y=0.62cm]
+      \foreach \x in {0,1,2,3} {
+        \draw[hairline,line width=0.4pt] (\x,0.6) -- (\x,-3.7);
+        \node[text=muted,above] at (\x,0.6) {\x\ с};
+      }
+      \fill[codebg,draw=hairline,line width=0.6pt] (0,0.25) rectangle (3,-0.25);
+      \node[anchor=east] at (-0.05,0) {\texttt{GET /orders/42}};
+      \fill[codebg,draw=hairline,line width=0.6pt] (0.03,-0.75) rectangle (2.97,-1.25);
+      \node[anchor=east] at (-0.05,-1) {обработчик};
+      \fill[accent] (0.06,-1.75) rectangle (0.26,-2.25);
+      \node[anchor=east] at (-0.05,-2) {\texttt{SELECT orders}};
+      \node[anchor=west,text=accent] at (0.28,-2) {0,2 с};
+      \fill[alt] (0.3,-2.75) rectangle (2.8,-3.25);
+      \node[anchor=east] at (-0.05,-3) {\texttt{GET rates}};
+      \node[anchor=west,text=alt] at (2.82,-3) {\textbf{2,5 с}};
+    \end{tikzpicture}
+  \end{center}
+
+  \aside{Отрезок --- span, дерево --- trace. У отрезков стандартные атрибуты:
+    метод, путь, статус, адрес базы --- одинаковые для всех языков.}
+\end{frame}
+
+% 42
+\begin{frame}{Трейсы: сэмплирование}
+  \slidetop
+  \claim{Записывают \hi{долю} запросов: трейс целый или никакой.}
+
+  \begin{cbul}{accent}
+    \item отрезок --- объект и экспорт по сети
+    \item записывают долю: скажем, 10\,\%
+    \item решение в начале --- на всю цепочку сервисов
+    \item решение в конце --- все медленные и с ошибками, нужен коллектор
+  \end{cbul}
 
   \slidegap
   \hrulethin{0.42}
   \rulegap
-  \aside{Метрики не сэмплируют никогда. Идентификаторы пользователей и заказов
-    живут в логах и трейсах, а \lo{не} в метриках.}
+  \aside{Метрики не сэмплируют никогда: они и так дешёвые.}
 \end{frame}
 
-% 48
-\begin{frame}[fragile]{Свои отрезки и метрики}
-  \vspace{0.3em}
-\begin{lstlisting}[style=csharp,basicstyle=\codexxs,escapechar=|]
+% 43
+\begin{frame}[fragile]{Трейсы: свой отрезок}
+  \slidetop
+\begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
 static class Telemetry
 {
 |\mk{y1}|    public static readonly ActivitySource Source =
         new("OrdersService");
-    public static readonly Meter Meter = new("OrdersService");
-    public static readonly Counter<long> OrdersCreated =
-        Meter.CreateCounter<long>("orders.created");
 }
 
 |\mk{y2}|using (var activity =
@@ -998,27 +943,20 @@ static class Telemetry
 {
 |\mk{y3}|    activity?.SetTag("order.id", orderId);
     // ...
-|\mk{y4}|    Telemetry.OrdersCreated.Add(1,
-        new KeyValuePair<string, object?>("payment", "card"));
 }
 \end{lstlisting}
   \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
     \node at ([xshift=9.6cm]y1) {один на сервис};
     \node[text=accent] at ([xshift=9.6cm]y2) {отрезок вокруг логики};
     \node at ([xshift=9.6cm]y3) {\texttt{?}: отрезка может не быть};
-    \node at ([xshift=9.6cm]y4) {счётчик с атрибутом};
   \end{tikzpicture}
 
-  \aside{Только типы платформы: OpenTelemetry подхватывает их \hi{по именам}.}
+  \slidegap
+  \aside{Только типы платформы: OpenTelemetry подхватывает источник \hi{по
+    имени}. Отрезок на каждый метод --- шум, как «вошёл в метод» в логе.}
 \end{frame}
 
-% 49
-\begin{frame}[plain]
-  \vote{Заказы вызвали курсы, курсы --- справочники. Медленно. Как понять, что
-    три отрезка в трёх сервисах --- один запрос пользователя?}
-\end{frame}
-
-% 50
+% 44
 \begin{frame}{Распространение контекста}
   \slidetop
   \begin{center}
@@ -1044,7 +982,82 @@ static class Telemetry
   \end{cbul}
 \end{frame}
 
-% 51
+% 45
+\begin{frame}{Метрики: кардинальность}
+  \slidetop
+  \claim{Каждое сочетание атрибутов --- \hi{отдельный} временной ряд.}
+
+  \versus{Можно}{%
+    \begin{cbul}{accent}
+      \item тип оплаты --- три ряда
+      \item статус ответа --- десяток
+      \item в атрибутах --- десятки значений
+    \end{cbul}}{Нельзя}{%
+    \begin{cbul}{alt}
+      \item идентификатор пользователя --- миллион
+      \item номер заказа --- без предела
+      \item система ложится или выставляет счёт
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Идентификаторы пользователей и заказов живут в логах и трейсах, а
+    \lo{не} в метриках.}
+\end{frame}
+
+% 46
+\begin{frame}[fragile]{Метрики: свой счётчик}
+  \slidetop
+\begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
+static class Telemetry
+{
+|\mk{z1}|    public static readonly Meter Meter =
+        new("OrdersService");
+|\mk{z2}|    public static readonly Counter<long> OrdersCreated =
+        Meter.CreateCounter<long>("orders.created");
+}
+
+|\mk{z3}|Telemetry.OrdersCreated.Add(1,
+    new KeyValuePair<string, object?>("payment", "card"));
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=10.0cm]z1) {один на сервис};
+    \node at ([xshift=10.0cm]z2) {счётчик};
+    \node[text=accent] at ([xshift=10.0cm]z3) {атрибут: три значения};
+  \end{tikzpicture}
+
+  \slidegap
+  \aside{Система хранения нарисует график созданных заказов \hi{по типам
+    оплаты}.}
+\end{frame}
+
+% 47
+\begin{frame}{Мониторинг и наблюдаемость}
+  \slidetop
+  \versus{Наблюдаемость}{%
+    \begin{cbul}{accent}
+      \item вопросы, которые вы \hi{не задавали}
+      \item данные с контекстом, резать в любом направлении
+      \item переходы между сигналами по \texttt{TraceId}
+      \item от симптома --- к причине
+    \end{cbul}}{Мониторинг}{%
+    \begin{cbul}{alt}
+      \item вопросы, заданные заранее
+      \item график и порог оповещения
+      \item ловит известное
+      \item часть наблюдаемости
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Оповещение $\to$ график $\to$ трейсы за этот момент $\to$ логи по
+    \texttt{TraceId}. Причина найдена за пять минут, без «добавим логов и
+    перевыложим».}
+\end{frame}
+
+% 48
 \begin{frame}{Какой сигнал}
   \slidetop
   {\renewcommand{\arraystretch}{1.5}
@@ -1066,7 +1079,7 @@ static class Telemetry
   \aside{Четыре графика на одной панели, одинаковой для всех сервисов.}
 \end{frame}
 
-% 52
+% 49
 \begin{frame}[plain]
   \keyline{Три сигнала, один идентификатор, одна разметка.\\
     Наблюдаемость --- когда от любого симптома можно дойти до причины.}
@@ -1075,18 +1088,79 @@ static class Telemetry
 % ============================================================= 4. ASPIRE ==
 \section{4. Оркестрация локального окружения}
 
-% 53
+% 50
 \begin{frame}[plain]
   \sectionopener{4}{Оркестрация локального окружения}{Сервис, база и Redis
     \hi{одной командой} --- и всё это видно в одном окне.}
 \end{frame}
 
-% 54
-\begin{frame}[plain]
-  \vote{Что нужно поднять, чтобы запустить наш сервис локально?}
+% 51
+\begin{frame}{Два способа}
+  \slidetop
+  \versus{Docker Compose}{%
+    \begin{cbul}{accent}
+      \item файл YAML
+      \item контейнеры зависимостей
+      \item строки подключения --- руками
+      \item сервис запускаете сами
+      \item сигналы смотреть негде
+    \end{cbul}}{Aspire}{%
+    \begin{cbul}{alt}
+      \item проект на C\#
+      \item контейнеры и ваши проекты
+      \item строки подключения --- сам
+      \item всё --- одной командой
+      \item панель: логи, трейсы, метрики
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Оба поднимают контейнеры одним движком. Разница --- \hi{кто знает}
+    про связи между частями.}
 \end{frame}
 
-% 55
+% 52
+\begin{frame}[fragile]{Docker Compose}
+  \slidetop
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.44\textwidth}
+      {\footnotesize\texttt{compose.yaml}}
+\begin{lstlisting}[style=plain,basicstyle=\codesm]
+services:
+  cache:
+    image: redis:8
+    ports:
+      - "6379:6379"
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: orders
+    ports:
+      - "5432:5432"
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      {\footnotesize\texttt{appsettings.Development.json}}
+\begin{lstlisting}[style=json,basicstyle=\codesm]
+{
+  "ConnectionStrings": {
+    "cache": "localhost:6379"
+  }
+}
+\end{lstlisting}
+      \vspace{0.8em}
+      \begin{cbul}{accent}
+        \item \texttt{docker compose up -d}, затем \texttt{dotnet run}
+        \item порт --- в \lo{двух} файлах, совпадает руками
+        \item и так для каждой зависимости
+      \end{cbul}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% 53
 \begin{frame}[fragile]{Хост приложения}
   \slidetop
   \claim{Система описана \hi{кодом}, в отдельном проекте.}
@@ -1116,7 +1190,7 @@ builder.AddProject<Projects.OrdersService>("orders")
     \texttt{orders} приходят через окружение.}
 \end{frame}
 
-% 56
+% 54
 \begin{frame}{Что делает хост}
   \slidetop
   \claim{Всё, что вы делали бы руками в пяти терминалах.}
@@ -1137,7 +1211,7 @@ builder.AddProject<Projects.OrdersService>("orders")
   \end{tabular}}
 \end{frame}
 
-% 57
+% 55
 \begin{frame}[fragile]{Умолчания и интеграции}
   \slidetop
 \begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
@@ -1163,7 +1237,7 @@ builder.AddProject<Projects.OrdersService>("orders")
     \end{cbul}}
 \end{frame}
 
-% 58
+% 56
 \begin{frame}{Панель}
   \slidetop
   \claim{Трейсы своего сервиса --- на \hi{второй минуте}, без инфраструктуры.}
@@ -1177,11 +1251,11 @@ builder.AddProject<Projects.OrdersService>("orders")
   \end{tabular}}
 
   \slidegap
-  \aside{Aspire --- про локальную разработку, \lo{не про прод}: там нужна
+  \aside{Aspire --- про локальную разработку, \lo{не для сервера}: там нужна
     настоящая система хранения сигналов. И нужен запущенный движок контейнеров.}
 \end{frame}
 
-% 59
+% 57
 \begin{frame}[plain]
   \keyline{Система описана кодом и поднята одной командой.\\
     Наблюдаемость --- с первого дня, а не после первого инцидента.}
