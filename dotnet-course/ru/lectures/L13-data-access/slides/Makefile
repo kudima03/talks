@@ -1,7 +1,7 @@
 # Slides for Л13. The theme is shared by the whole course and lives in
 # dotnet-course/theme/.
 
-DECK  := L13-databases-and-ado-slides
+DECK  := L13-data-access-slides
 THEME := ../../../../theme
 
 PDF  := $(DECK).pdf

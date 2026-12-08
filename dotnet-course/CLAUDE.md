@@ -65,7 +65,7 @@ than re-deriving, and don't quietly reverse one because a slide looks tight.
 - Settled wording: «манифест сборки» (not «программа сборки»), «реестр
   пакетов» (not «репозиторий»), «патчи» (not «заплатки»).
 - **Benchmarks are not a Л1 topic.** BenchmarkDotNet and «угадай, что
-  быстрее» belong to Л3 and Л15.
+  быстрее» belong to Л3 and Л14.
 
 ## Slide cues in the script
 

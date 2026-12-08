@@ -1,0 +1,1295 @@
+% Л13 -- Данные: базы, ADO.NET и EF Core. Slides.
+%
+% Companion to the spoken script in ../L13-data-access.md, which is the source
+% of truth: the slides carry diagrams, code, real terminal output and short
+% marks, and the delivery lives in the script only -- this deck carries no
+% speaker notes. Slide text is in Russian because that is the content;
+% everything else in this file is English.
+%
+% Build:  make          (latexmk -pdf; engine: pdflatex)
+%
+% This deck is two decks merged: the databases-and-ADO.NET lecture and the
+% EF Core lecture. Every frame is taken from one of them unchanged, except the
+% two section openers and two keylines written for the merge. The C# listings
+% were compiled on dotnet SDK 10.0 in two scratch `dotnet new console -n
+% HelloWorld` projects (Npgsql 10.0.3; EF Core 10 with the Npgsql provider),
+% and terminal output is captured from runs of those projects against
+% PostgreSQL in a container. See ../CLAUDE.md for the verification table.
+%
+% House rules: ../CLAUDE.md and ../../../CLAUDE.md. Theme: ../../../../theme/.
+
+\documentclass[aspectratio=169,10pt,t]{beamer}
+
+\usetheme{dotnet}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,fit}
+\usepackage{array}   % ragged-right table columns
+
+% A ragged-right paragraph column: justified cells in narrow columns hyphenate
+% badly, and a split word is the one thing the back row cannot read.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\dotnetlecture{Л13}
+
+\title[Л13. Данные: базы, ADO.NET и EF Core]{Данные: базы, ADO.NET и EF Core}
+\author{Дмитрий Курочкин}
+\date{}
+
+% Code sizes, one step down from \footnotesize. Smaller than 6.6pt does not
+% carry to the back of the room.
+\newcommand{\codesm}{\ttfamily\fontsize{7.6}{9.0}\selectfont}
+\newcommand{\codexs}{\ttfamily\fontsize{7.0}{8.3}\selectfont}
+\newcommand{\codexxs}{\ttfamily\fontsize{6.8}{7.8}\selectfont}
+\newcommand{\termsm}{\ttfamily\fontsize{6.6}{7.9}\selectfont}
+
+% A mark at the start of a listing line, for labels set beside the listing.
+% Used through the listing's escapechar; the labels are drawn by an overlay
+% picture after the listing, so the build needs two passes (latexmk does that).
+% Mark names carry the frame number (f15c1), so no two frames share one.
+\newcommand{\mk}[1]{\tikz[remember picture,overlay]\coordinate (#1) at (0,0.55ex);}
+
+\tikzset{
+  rawbrace/.style={decorate,decoration={brace,amplitude=4pt},hairline,
+                   line width=0.8pt},
+  rawlab/.style={anchor=west,font=\footnotesize,inner sep=0pt},
+  box/.style={draw=hairline,line width=0.8pt,fill=codebg,inner sep=4pt,
+              align=center,minimum height=0.9cm},
+  arr/.style={-{Straight Barb[length=1.6mm]},muted,line width=0.7pt},
+  arra/.style={-{Straight Barb[length=1.8mm]},accent,line width=0.9pt},
+  arrl/.style={-{Straight Barb[length=1.8mm]},alt,line width=0.9pt},
+}
+
+\begin{document}
+\shorthandoff{"}
+% ------------------------------------------------------------------ title --
+% 1
+\begin{frame}[plain]
+  \titlepagednc{Лекция 13}{Данные: базы, ADO.NET и EF Core}{}{Дмитрий Курочкин}
+\end{frame}
+
+% ==================================================== 1. DATABASE FAMILIES ==
+\section{1. Какие бывают базы}
+
+% 2
+\begin{frame}[plain]
+  \sectionopener{1}{Какие бывают базы}{Выбор базы \hi{переживёт} весь
+    остальной код.}
+\end{frame}
+
+% 3
+\begin{frame}{Пять семейств}
+  \slidetop
+  \claim{Семейство --- это \hi{форма данных} и вопросы к ним.}
+
+  \begin{center}
+    \begin{tikzpicture}
+      \foreach \i/\t/\s/\e in {
+          1/реляционные/{таблицы\\и связи}/{PostgreSQL\\MySQL, SQLite},
+          2/документные/{JSON-\\документы}/{MongoDB\\CouchDB},
+          3/ключ-значение/{словарь}/{Redis},
+          4/колоночные/{столбцы для\\аналитики}/{ClickHouse\\Cassandra},
+          5/графовые/{узлы\\и рёбра}/{Neo4j}} {
+        \node[box,minimum width=2.45cm,minimum height=1.5cm,inner sep=2pt,
+              font=\scriptsize] (f\i) at ({(\i-1)*2.78},0)
+          {{\footnotesize\bfseries \t}\\[0.3em]\s};
+        \node[font=\scriptsize,text=muted,align=center,below=0.35em] at (f\i.south) {\e};
+      }
+      \node[box,draw=accent,line width=1.0pt,minimum width=2.45cm,
+            minimum height=1.5cm,inner sep=2pt,font=\scriptsize] at (0,0)
+        {{\footnotesize\bfseries реляционные}\\[0.3em]таблицы\\и связи};
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \aside{«Чем отличаются?» --- «синтаксисом» --- это разница \lo{внутри} одного
+    семейства. Не знаете, что нужно, --- нужно \hi{реляционное}.}
+\end{frame}
+
+% 4
+\begin{frame}{Четыре вопроса выбора}
+  \slidetop
+  \claim{Выбор базы --- решение про \hi{запросы}, а не про моду.}
+
+  {\renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{@{}L{4.6cm}L{8.2cm}@{}}
+    \textbf{какой формы данные}       & таблицы, документы, пары, сеть связей,
+      измерения во времени \\
+    \hi{\textbf{какие будут запросы}} & главный: что мы будем \hi{спрашивать} \\
+    \textbf{какая согласованность}    & деньги или лайки \\
+    \textbf{как масштабировать}       & одна большая машина или много узлов \\
+  \end{tabular}}
+\end{frame}
+
+% 5
+\begin{frame}{Одни данные, разная цена}
+  \slidetop
+  \claim{Заказы: номер, клиент, дата, сумма, позиции.}
+
+  {\renewcommand{\arraystretch}{1.5}\small
+  \begin{tabular}{@{}L{3.9cm}L{2.9cm}L{2.9cm}L{2.9cm}@{}}
+    & \colhead{accent}{реляционная} & \colhead{alt}{документная}
+      & \colhead{alt}{ключ-значение} \\
+    заказ по номеру            & быстро & быстро & быстро \\
+    сумма по клиентам за квартал & \hi{группировка по индексу} & обход всех
+      документов & \lo{перебор всех ключей} \\
+    заказы с товаром X         & \hi{соединение по индексу} & индекс по массиву,
+      если есть & \lo{перебор всех ключей} \\
+  \end{tabular}}
+
+  \slidegap
+  \aside{Стоимость вопросов различается в \lo{тысячи} раз --- и вы платите её
+    каждый день.}
+\end{frame}
+
+% 6
+\begin{frame}{Два ответа}
+  \slidetop
+  \versus{Магазин}{%
+    \begin{cbul}{accent}
+      \item отчёты поперёк заказов
+      \item клиент в тысяче заказов
+      \item запросы заранее не все известны
+      \item \hi{реляционная}
+    \end{cbul}}{Лента игры}{%
+    \begin{cbul}{alt}
+      \item миллион записей в секунду
+      \item игрок --- ключ
+      \item только «последние сто по игроку»
+      \item \lo{широкостолбцовая}
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Модный ответ выбирают по статье, правильный --- по запросам. Спросите:
+    какие отчёты, по чему искать, что хранить как историю.}
+\end{frame}
+
+% 7
+\begin{frame}{Почему PostgreSQL}
+  \slidetop
+  \claim{Выбор \hi{по умолчанию}, если нет причины иначе.}
+
+  \begin{cbul}{accent}
+    \item открытый и бесплатный
+    \item следует стандарту SQL строже большинства
+    \item JSON, полнотекстовый поиск, расширения
+    \item его знает любая инфраструктура и любое облако
+  \end{cbul}
+
+  \slidegap
+  \aside{SQLite --- база в одном файле, для локальных утилит. В проде ---
+    управляемый сервис: код тот же, копии и обновления делает провайдер.}
+\end{frame}
+
+% 8
+\begin{frame}[fragile]{Одна схема}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize,
+      tbl/.style={box,align=left,minimum width=3.9cm,inner sep=5pt}]
+      \node[tbl] (c) at (0,0)
+        {\textbf{customers}\\\ttfamily \hi{id} \ \ \ \ PK\\\ttfamily email UNIQUE\\\ttfamily name};
+      \node[tbl] (o) at (7.6,0)
+        {\textbf{orders}\\\ttfamily \hi{id} \ \ \ \ \ \ \ \ \ \ PK\\\ttfamily \lo{customer\_id} FK\\\ttfamily total};
+      \draw[arrl] (o.west) -- node[above,font=\scriptsize,text=alt] {внешний ключ}
+        node[below,font=\scriptsize,text=muted] {индекс по \texttt{customer\_id}} (c.east);
+    \end{tikzpicture}
+  \end{center}
+
+\begin{lstlisting}[style=plain,basicstyle=\codesm]
+select o.id, o.total, c.name
+from orders o
+join customers c on c.id = o.customer_id
+where o.customer_id = 42;
+\end{lstlisting}
+
+  \rulegap
+  \aside{Связь --- \lo{ссылкой}, а не вложенностью. SQL говорит «что»; «как» ---
+    решает планировщик.}
+\end{frame}
+
+% 9
+\begin{frame}[plain]
+  \keyline{Семейства отличаются тем, что они делают быстро.\\
+    Базу выбирают по запросам, а не по моде.}
+\end{frame}
+
+% ============================================================ 2. ADO.NET ==
+\section{2. ADO.NET без магии}
+
+% 10
+\begin{frame}[plain]
+  \sectionopener{2}{ADO.NET --- как оно работает без магии}{Под любой ORM лежит
+    \hi{ровно это}.}
+\end{frame}
+
+% 11
+\begin{frame}{Что под ORM}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}
+      \foreach \i/\t in {1/{ваш код},2/{\textbf{ADO.NET}\\общие абстракции},
+                         3/{\textbf{драйвер}\\Npgsql},4/{сетевой\\протокол},5/{база}} {
+        \node[box,minimum width=2.55cm,minimum height=1.1cm,inner sep=2pt,
+              font=\footnotesize] (l\i) at ({(\i-1)*2.85},0) {\t};
+      }
+      \foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,4}
+        \draw[arr] (l\i) -- (l\j);
+      \node[box,draw=accent,line width=1.0pt,minimum width=2.55cm,
+            minimum height=1.1cm,inner sep=2pt,font=\footnotesize] at (2.85,0)
+        {\textbf{ADO.NET}\\общие абстракции};
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \begin{cbul}{accent}
+    \item пять абстракций: соединение, команда, параметр, читатель, транзакция
+    \item драйвер реализует их и говорит с базой по её протоколу
+    \item ORM внутри делает то, что сегодня сделаем \hi{руками}
+  \end{cbul}
+\end{frame}
+
+% 12
+\begin{frame}{Пул соединений}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize]
+      \node[box,minimum width=2.5cm,minimum height=1.9cm] (code) at (0,0) {ваш код};
+      \node[draw=accent,line width=1.0pt,fill=codebg,minimum width=4.4cm,
+            minimum height=1.9cm] (pool) at (5.9,0) {};
+      \node[font=\scriptsize\bfseries,text=accent,above=0.25em] at (pool.north) {ПУЛ};
+      \foreach \i in {1,...,4}
+        \node[draw=hairline,line width=0.8pt,fill=paper,minimum width=0.7cm,
+              minimum height=0.7cm] (s\i) at ({3.95+\i*0.78},0) {};
+      \node[box,minimum width=2.3cm,minimum height=1.9cm] (db) at (11.5,0) {база};
+      \draw[arra] ([yshift=0.45cm]code.east) -- node[above,font=\scriptsize,text=accent]
+        {\texttt{Open}: взять} ([yshift=0.45cm]pool.west);
+      \draw[arr] ([yshift=-0.45cm]pool.west) -- node[below,font=\scriptsize,text=muted]
+        {\texttt{Close}: вернуть} ([yshift=-0.45cm]code.east);
+      \draw[muted,line width=1.4pt] (pool.east) -- node[above,font=\scriptsize,text=muted]
+        {TCP, TLS,} node[below,font=\scriptsize,text=muted] {вход} (db.west);
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  {\large Настоящее соединение живёт \hi{долго}, ваш объект --- \lo{секунды}.}
+
+  \rulegap
+  \aside{Пул включён по умолчанию; предел --- порядка ста соединений на процесс,
+    задаётся в строке подключения.}
+\end{frame}
+
+% 13
+\begin{frame}{Два правила}
+  \slidetop
+  \versus{Открывать поздно, закрывать рано}{%
+    \begin{cbul}{accent}
+      \item взять ровно перед запросом
+      \item вернуть сразу после
+      \item не держать весь HTTP-запрос
+    \end{cbul}}{Всегда using}{%
+    \begin{cbul}{alt}
+      \item \texttt{Dispose} --- это возврат в пул
+      \item забыли --- не вернётся
+      \item сто забытых --- пул пуст
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Такси вызывают на поездку и отпускают по приезде. Машину у подъезда
+    «на всякий случай» отнимают у ста других вызовов.}
+\end{frame}
+
+% 14
+\begin{frame}[fragile]{Утечка}
+  \slidetop
+\begin{lstlisting}[style=csharp,basicstyle=\codesm]
+for (int i = 1; ; i++)
+{
+    var c = await small.OpenConnectionAsync();   // no using
+    Console.WriteLine($"opened {i}");
+}
+\end{lstlisting}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ dotnet run -- leak
+opened 1
+opened 2
+opened 3
+NpgsqlException: The connection pool has been exhausted, either raise 'Max Pool Size' (currently 3)
+or 'Timeout' (currently 3 seconds) in your connection string.
+\end{lstlisting}
+
+  \rulegap
+  \aside{Выглядит как «база тормозит», хотя база \lo{свободна}. Метрика пула
+    «занято» на уровне предела --- подпись утечки.}
+\end{frame}
+
+% 15
+\begin{frame}[fragile]{Одно значение}
+  \vspace{0.3em}
+\begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
+|\mk{f15c1}|public sealed class OrderCounter(NpgsqlDataSource dataSource)
+{
+    public async Task<long> CountForCustomerAsync(
+        int customerId, CancellationToken ct)
+    {
+|\mk{f15c2}|        await using var connection =
+            await dataSource.OpenConnectionAsync(ct);
+        await using var command = new NpgsqlCommand(
+            "select count(*) from orders " +
+|\mk{f15c3}|            "where customer_id = @customerId", connection);
+        command.Parameters.AddWithValue("customerId", customerId);
+
+|\mk{f15c4}|        var result = await command.ExecuteScalarAsync(ct);
+        return (long)result!;
+    }
+}
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=10.3cm]f15c1) {источник --- singleton};
+    \node at ([xshift=10.3cm]f15c2) {открыть перед запросом};
+    \node[text=accent] at ([xshift=10.3cm]f15c3) {параметр, не склейка};
+    \node at ([xshift=10.3cm]f15c4) {одно значение};
+  \end{tikzpicture}
+
+  \aside{\texttt{await using} возвращает соединение в пул --- при \hi{любом}
+    выходе.}
+\end{frame}
+
+% 16
+\begin{frame}{Три вида выполнения}
+  \slidetop
+  \claim{Выбор метода --- это выбор \hi{формы результата}.}
+
+  {\renewcommand{\arraystretch}{1.6}
+  \begin{tabular}{@{}L{4.4cm}L{3.4cm}L{5.0cm}@{}}
+    \texttt{ExecuteScalarAsync}   & одно значение   & \texttt{count}, \texttt{max},
+      \texttt{returning id} \\
+    \hi{\texttt{ExecuteReaderAsync}} & \hi{поток строк} & всё, что возвращает
+      строки \\
+    \texttt{ExecuteNonQueryAsync} & сколько строк затронуто & \texttt{insert},
+      \texttt{update}, \texttt{delete} \\
+  \end{tabular}}
+
+  \slidegap
+  \aside{\texttt{update} по идентификатору затронул \lo{ноль} строк --- это «не
+    найдено». Синхронных версий в сервисе нет ни одной.}
+\end{frame}
+
+% 17
+\begin{frame}{Число поездок}
+  \slidetop
+  \claim{Число поездок к базе важнее размера каждой.}
+
+  \versus{Один запрос}{%
+    \begin{cbul}{accent}
+      \item заказы --- одним запросом
+      \item позиции --- соединением
+      \item \hi{2} поездки
+    \end{cbul}}{Запрос в цикле}{%
+    \begin{cbul}{alt}
+      \item сто заказов
+      \item для каждого --- запрос за позициями
+      \item \lo{101} поездка
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Проблема N + 1 живёт в любом коде, который запрашивает в цикле, а не
+    только в ORM.}
+\end{frame}
+
+% 18
+\begin{frame}[fragile]{Читатель}
+  \vspace{0.3em}
+\begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
+|\mk{f18r1}|await using var reader = await command.ExecuteReaderAsync(ct);
+|\mk{f18r2}|int idOrdinal = reader.GetOrdinal("id"),
+    totalOrdinal = reader.GetOrdinal("total"),
+    shippedOrdinal = reader.GetOrdinal("shipped_at");
+
+|\mk{f18r3}|while (await reader.ReadAsync(ct))
+{
+|\mk{f18r4}|    yield return new OrderRow(
+        reader.GetInt32(idOrdinal),
+        reader.GetDecimal(totalOrdinal),
+|\mk{f18r5}|        await reader.IsDBNullAsync(shippedOrdinal, ct)
+            ? null : reader.GetDateTime(shippedOrdinal));
+}
+
+public sealed record OrderRow(int Id, decimal Total, DateTime? ShippedAt);
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node[text=accent] at ([xshift=9.6cm]f18r1) {читатель --- поток};
+    \node at ([xshift=9.6cm]f18r2) {номера --- один раз, до цикла};
+    \node at ([xshift=9.6cm]f18r3) {строки приходят по одной};
+    \node at ([xshift=9.6cm]f18r4) {наружу --- по мере чтения};
+    \node at ([xshift=9.6cm]f18r5) {проверка \texttt{null}};
+  \end{tikzpicture}
+
+  \aside{Тип не совпал --- исключение при чтении: компилятор схему
+    \lo{не видит}.}
+\end{frame}
+
+% 19
+\begin{frame}[fragile]{Поток строк}
+  \slidetop
+  \claim{Не список и не массив: в памяти --- \hi{одна} строка.}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ dotnet run -- read
+OrderRow { Id = 1, Total = 300.00, ShippedAt = 11/10/2026 9:30:00 AM }
+OrderRow { Id = 2, Total = 120.00, ShippedAt =  }
+\end{lstlisting}
+
+  \slidegap
+  \begin{cbul}{accent}
+    \item тот же контракт, что перечислитель: курсор перед первой строкой
+    \item каждое \texttt{ReadAsync} --- ожидание сети, поток не занят
+    \item от базы до HTTP-ответа --- без единого списка в памяти
+    \item соединение открыто, пока последовательность \hi{перебирают}
+  \end{cbul}
+\end{frame}
+
+% 20
+\begin{frame}[fragile]{Транзакция: вставка}
+  \slidetop
+  \claim{Создать заказ и уменьшить остаток: вторая упала --- первой \lo{нет}.}
+
+\begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
+await using var connection = await dataSource.OpenConnectionAsync(ct);
+|\mk{f20x1}|await using var transaction =
+    await connection.BeginTransactionAsync(ct);
+
+await using var insert = new NpgsqlCommand(
+    "insert into orders (customer_id, product_id, quantity) " +
+|\mk{f20x2}|    "values (@c, @p, @q) returning id", connection, transaction);
+insert.Parameters.AddWithValue("c", customerId);
+insert.Parameters.AddWithValue("p", productId);
+insert.Parameters.AddWithValue("q", quantity);
+|\mk{f20x3}|var orderId = (int)(await insert.ExecuteScalarAsync(ct))!;
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node[text=accent] at ([xshift=9.9cm]f20x1) {начать на соединении};
+    \node at ([xshift=9.9cm]f20x2) {команда в транзакции};
+    \node at ([xshift=9.9cm]f20x3) {идентификатор --- сразу};
+  \end{tikzpicture}
+
+  \slidegap
+  \aside{\texttt{returning} --- диалект PostgreSQL: вставка и идентификатор одной
+    поездкой.}
+\end{frame}
+
+% 21
+\begin{frame}[fragile]{Транзакция: условие и фиксация}
+  \vspace{0.3em}
+\begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
+await using var update = new NpgsqlCommand(
+    "update products set stock = stock - @q " +
+|\mk{f21y1}|    "where id = @p and stock >= @q", connection, transaction);
+update.Parameters.AddWithValue("q", quantity);
+update.Parameters.AddWithValue("p", productId);
+|\mk{f21y2}|if (await update.ExecuteNonQueryAsync(ct) == 0)
+    throw new InsufficientStockException(productId);
+
+|\mk{f21y3}|await transaction.CommitAsync(ct);
+return orderId;
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=9.9cm]f21y1) {проверка --- в самом SQL};
+    \node at ([xshift=9.9cm]f21y2) {ноль строк --- остатка нет};
+    \node[text=accent] at ([xshift=9.9cm]f21y3) {зафиксировать в конце};
+  \end{tikzpicture}
+  \vspace{-1.2em}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ dotnet run -- tx
+order 4
+InsufficientStockException: Insufficient stock for product 1
+orders: 4, stock: 0
+\end{lstlisting}
+
+  \aside{Явного отката \lo{нет}: вышли без фиксации --- драйвер откатил сам.}
+\end{frame}
+
+% 22
+\begin{frame}[plain]
+  \vote{Запрос собран плюсом: текст SQL и значение из строки запроса. Что не
+    так?}
+\end{frame}
+
+% 23
+\begin{frame}[fragile]{Инъекция}
+  \slidetop
+  \claim{Данные попали в \lo{текст программы}.}
+
+\begin{lstlisting}[style=csharp,basicstyle=\codesm]
+var sql = "select count(*) from orders where customer_id = " + input;
+\end{lstlisting}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ dotnet run -- inject
+concat [1] -> 2
+concat [1 or 1=1] -> 3
+concat [1; drop table orders; --] -> 2
+PostgresException: 42P01: relation "orders" does not exist
+\end{lstlisting}
+
+  \rulegap
+  \begin{cbul}{alt}
+    \item \texttt{or 1=1} --- все заказы всех клиентов: тихая выгрузка
+    \item \texttt{drop table} --- второй запрос: таблицы \lo{нет}
+  \end{cbul}
+\end{frame}
+
+% 24
+\begin{frame}[fragile]{Параметр}
+  \slidetop
+  \claim{Значение уходит \hi{отдельно} от текста.}
+
+\begin{lstlisting}[style=csharp,basicstyle=\codesm]
+var sql = "select count(*) from orders where customer_id::text = @customerId";
+cmd.Parameters.AddWithValue("customerId", input);
+\end{lstlisting}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ dotnet run -- param
+param [1] -> 2
+param [1 or 1=1] -> 0
+param [1; drop table orders; --] -> 0
+3
+\end{lstlisting}
+
+  \begin{cbul}{accent}
+    \item база не разбирает значение как SQL: оно \hi{не в SQL}
+    \item экранирование руками --- гонка с теми, кто ищет обходы
+    \item один текст --- один план на все значения: ещё и быстрее
+  \end{cbul}
+\end{frame}
+
+% 25
+\begin{frame}[plain]
+  \keyline{Соединение: взять поздно, вернуть рано.\\
+    Читатель --- поток. Транзакция откатывается сама.\\
+    Данные не должны становиться программой.}
+\end{frame}
+
+% ============================================ 3. EF CORE: MODEL AND CONTEXT ==
+\section{3. EF Core: модель и контекст}
+
+% 26
+\begin{frame}[plain]
+  \sectionopener{3}{EF Core: модель и контекст}{Генератор кода, который вы
+    \hi{обязаны проверять}.}
+\end{frame}
+
+% 27
+\begin{frame}{Три боли}
+  \slidetop
+  {\renewcommand{\arraystretch}{1.7}
+  \begin{tabular}{@{}L{3.8cm}L{9.0cm}@{}}
+    \lo{\textbf{маппинг руками}}  & десять строк механики на строку смысла;
+      ошибка --- при чтении \\
+    \lo{\textbf{дублирование}}    & тот же запрос в пяти местах; строку SQL
+      дополняют только склейкой \\
+    \lo{\textbf{схема и типы}}    & колонку переименовали --- компилятор
+      \lo{не заметил} \\
+  \end{tabular}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{В списке нет «SQL сложный». 20 таблиц $\times$ 10 запросов $\times$ 10
+    строк --- две тысячи строк без единого бизнес-решения. Для пяти запросов ORM
+    \hi{не нужна}.}
+\end{frame}
+
+% 28
+\begin{frame}[fragile]{Из LINQ в SQL}
+  \vspace{0.3em}
+\begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=`]
+var paid = context.Orders
+`\mk{f28q1}`    .Where(o => o.CustomerId == customerId
+             && o.Status == OrderStatus.Paid)
+`\mk{f28q2}`    .OrderByDescending(o => o.CreatedAt)
+`\mk{f28q3}`    .Select(o => new { o.Id, o.Total })
+`\mk{f28q4}`    .Take(10);
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=9.2cm]f28q1) {\texttt{WHERE}};
+    \node at ([xshift=9.2cm]f28q2) {\texttt{ORDER BY ... DESC}};
+    \node[text=accent] at ([xshift=9.2cm]f28q3) {\texttt{SELECT}: две колонки};
+    \node at ([xshift=9.2cm]f28q4) {\texttt{LIMIT}};
+  \end{tikzpicture}
+  \vspace{-1.2em}
+
+\begin{lstlisting}[style=plain,basicstyle=\codesm]
+SELECT o.id, o.total
+FROM orders AS o
+WHERE o.customer_id = @customerId AND o.status = 'Paid'
+ORDER BY o.created_at DESC
+LIMIT 10
+\end{lstlisting}
+
+  \rulegap
+  \aside{\texttt{customerId} стал \hi{параметром}: провайдер не вклеивает
+    значения. Инъекция невозможна по построению.}
+\end{frame}
+
+% 29
+\begin{frame}{Механизм}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}
+      \foreach \i/\t in {1/лямбда,2/{дерево\\выражений},3/{провайдер\\обходит},
+                         4/{SQL и\\параметры},5/{драйвер\\ADO.NET},6/читатель,
+                         7/объекты} {
+        \node[box,minimum width=1.62cm,minimum height=1.1cm,inner sep=1pt,
+              font=\scriptsize] (m\i) at ({(\i-1)*1.95},0) {\t};
+      }
+      \foreach \i [evaluate=\i as \j using int(\i+1)] in {1,...,6}
+        \draw[arr] (m\i) -- (m\j);
+      \node[box,draw=accent,line width=1.0pt,minimum width=1.62cm,
+            minimum height=1.1cm,inner sep=1pt,font=\scriptsize\bfseries]
+        at (7.8,0) {драйвер\\ADO.NET};
+      \draw[rawbrace] ([yshift=-0.25cm]m4.south west) -- ([yshift=-0.25cm]m1.south west);
+      \draw[rawbrace] ([yshift=-0.25cm]m7.south east) -- ([yshift=-0.25cm]m5.south west);
+      \node[font=\scriptsize,text=muted] at ([yshift=-0.75cm]$(m1.south west)!0.5!(m4.south west)$)
+        {пишет ORM};
+      \node[font=\scriptsize,text=accent] at ([yshift=-0.75cm]$(m5.south west)!0.5!(m7.south east)$)
+        {сегодня --- руками};
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \begin{cbul}{accent}
+    \item ORM --- генератор SQL и генератор маппинга \hi{поверх драйвера}
+    \item перевод кэшируется: микросекунды против миллисекунд сети
+    \item цена: абстракция \lo{протекает}, когда вы перестали смотреть на SQL
+  \end{cbul}
+\end{frame}
+
+% 30
+\begin{frame}{Что берёт и что требует}
+  \slidetop
+  \versus{Берёт на себя}{%
+    \begin{cbul}{accent}
+      \item маппинг строк в объекты и обратно
+      \item SQL из LINQ
+      \item отслеживание изменений
+      \item миграции схемы
+    \end{cbul}}{Требует взамен}{%
+    \begin{cbul}{alt}
+      \item понимать SQL, который получился
+      \item не считать базу деталью реализации
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  {\large ORM пишет SQL \hi{за вас}, но не \lo{вместо вас}.}
+\end{frame}
+
+% 31
+\begin{frame}[fragile]{Сущность без атрибутов}
+  \vspace{0.3em}
+\begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
+public sealed class Order
+{
+|\mk{f31e1}|    public int Id { get; private set; }
+    public Email CustomerEmail { get; private set; } = null!;
+    public decimal Total { get; private set; }
+    public OrderStatus Status { get; private set; }
+|\mk{f31e2}|    public List<OrderItem> Items { get; private set; } = [];
+
+|\mk{f31e3}|    private Order() { }
+|\mk{f31e4}|    public Order(Email customerEmail) =>
+        CustomerEmail = customerEmail;
+
+|\mk{f31e5}|    public void MarkPaid() => Status = Status == OrderStatus.New
+        ? OrderStatus.Paid
+        : throw new InvalidTransitionException(Status);
+}
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=10.4cm]f31e1) {запись закрыта};
+    \node at ([xshift=10.4cm]f31e2) {позиции заказа};
+    \node at ([xshift=10.4cm]f31e3) {для ORM: чтение из базы};
+    \node at ([xshift=10.4cm]f31e4) {для домена};
+    \node[text=accent] at ([xshift=10.4cm]f31e5) {правило перехода};
+  \end{tikzpicture}
+
+  \rulegap
+  \aside{Ни одного слова про базу: домен \hi{не ссылается} на пакет ORM.}
+\end{frame}
+
+% 32
+\begin{frame}[fragile]{Конфигурация --- отдельный класс}
+  \vspace{0.3em}
+\begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
+public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
+{
+    public void Configure(EntityTypeBuilder<Order> builder)
+    {
+|\mk{f32k1}|        builder.ToTable("orders");
+        builder.HasKey(o => o.Id);
+|\mk{f32k2}|        builder.Property(o => o.Total).HasPrecision(18, 2);
+|\mk{f32k3}|        builder.Property(o => o.Status)
+            .HasConversion<string>().HasMaxLength(32);
+|\mk{f32k4}|        builder.Property(o => o.CustomerEmail)
+            .HasConversion(e => e.Value, v => new Email(v))
+            .HasMaxLength(320);
+|\mk{f32k5}|        builder.HasIndex(o => o.CustomerEmail);
+|\mk{f32k6}|        builder.HasMany(o => o.Items).WithOne()
+            .HasForeignKey(i => i.OrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=10.6cm]f32k1) {таблица и ключ};
+    \node at ([xshift=10.6cm]f32k2) {точность суммы};
+    \node at ([xshift=10.6cm]f32k3) {статус строкой};
+    \node[text=accent] at ([xshift=10.6cm]f32k4) {конвертер};
+    \node at ([xshift=10.6cm]f32k5) {индекс};
+    \node at ([xshift=10.6cm]f32k6) {один ко многим};
+  \end{tikzpicture}
+\end{frame}
+
+% 33
+\begin{frame}{Соглашения}
+  \slidetop
+  \versus{Задаём явно}{%
+    \begin{cbul}{accent}
+      \item ключ
+      \item связь и правило удаления
+      \item обязательность
+      \item точность суммы
+      \item длина строки, индекс
+    \end{cbul}}{Соглашение сделает молча}{%
+    \begin{cbul}{alt}
+      \item \texttt{Id} --- ключ
+      \item \texttt{OrderId} --- внешний ключ
+      \item тип без \texttt{?} --- \texttt{NOT NULL}
+      \item \texttt{decimal} --- точность базы
+      \item \texttt{string} --- без длины
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Соглашения удобны и опасны тем же: они \lo{невидимы}. Конфигурация
+    читается как описание таблицы.}
+\end{frame}
+
+% 34
+\begin{frame}[fragile]{Конвертер}
+  \slidetop
+  \claim{Свойство --- \hi{доменный тип}, колонка --- примитив.}
+
+\begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
+builder.Property(o => o.CustomerEmail)
+|\mk{f34c1}|    .HasConversion(e => e.Value, v => new Email(v));
+
+|\mk{f34c2}|context.Orders.Where(o => o.CustomerEmail == email)
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node[text=accent] at ([xshift=9.2cm]f34c1) {в базу и из базы};
+    \node at ([xshift=9.2cm]f34c2) {сравнение по доменному типу};
+  \end{tikzpicture}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+-- @email='anna@example.com' (Nullable = false)
+SELECT o.id, o.customer_email, o.status, o.total
+FROM orders AS o
+WHERE o.customer_email = @email
+\end{lstlisting}
+
+  \rulegap
+  \aside{Равенство переводится в SQL. Операция \lo{внутри} значения --- «заканчивается
+    на домен» --- по доменному типу не переводится.}
+\end{frame}
+
+% 35
+\begin{frame}[fragile]{Контекст целиком}
+  \vspace{0.3em}
+\begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
+public sealed class OrdersDbContext(DbContextOptions<OrdersDbContext> options)
+    : DbContext(options)
+{
+|\mk{f35x1}|    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+|\mk{f35x2}|        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(OrdersDbContext).Assembly);
+}
+
+|\mk{f35x3}|services.AddDbContext<OrdersDbContext>(options =>
+|\mk{f35x4}|    options.UseNpgsql(configuration.GetConnectionString("Orders"))
+|\mk{f35x5}|           .UseSnakeCaseNamingConvention());
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=10.6cm]f35x1) {набор на таблицу};
+    \node[text=accent] at ([xshift=10.6cm]f35x2) {все конфигурации разом};
+    \node at ([xshift=10.6cm]f35x3) {scoped};
+    \node at ([xshift=10.6cm]f35x4) {строка из конфигурации};
+    \node at ([xshift=10.6cm]f35x5) {змеиный регистр};
+  \end{tikzpicture}
+
+  \slidegap
+  \aside{Единица работы: всё изменённое в одном контексте сохраняется одной
+    транзакцией, \hi{одним вызовом}.}
+\end{frame}
+
+% 36
+\begin{frame}{Время жизни}
+  \slidetop
+  {\renewcommand{\arraystretch}{1.6}
+  \begin{tabular}{@{}L{3.2cm}L{9.6cm}@{}}
+    \lo{\textbf{singleton}} & одно соединение на всех; отслеживаемые объекты
+      копятся вечно; не потокобезопасен \\
+    \lo{\textbf{transient}} & два хранилища в запросе --- два контекста --- две
+      транзакции \\
+    \hi{\textbf{scoped}}    & один на запрос: одна единица работы, все хранилища
+      получают его же \\
+  \end{tabular}}
+
+  \slidegap
+  \aside{Контекст не дорогой: дорогая модель, и она строится один раз. Где
+    запроса нет --- область на итерацию или фабрика контекстов.}
+\end{frame}
+
+% 37
+\begin{frame}[fragile]{Раскладка проекта}
+  \vspace{0.3em}
+\begin{lstlisting}[style=plain,basicstyle=\codexs,escapechar=|]
+OrdersService.Data/
+|\mk{f37r1}|    OrdersDbContext.cs
+|\mk{f37r2}|    Configurations/
+        OrderConfiguration.cs
+        OrderItemConfiguration.cs
+        CustomerConfiguration.cs
+|\mk{f37r3}|    Migrations/
+        20260901120000_Initial.cs
+        20260910093000_AddOrderStatusIndex.cs
+        OrdersDbContextModelSnapshot.cs
+|\mk{f37r4}|    Repositories/
+        IOrderRepository.cs
+        OrderRepository.cs
+|\mk{f37r5}|    DataModule.cs
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=7.6cm]f37r1) {контекст в корне};
+    \node at ([xshift=7.6cm]f37r2) {по файлу на сущность};
+    \node[text=accent] at ([xshift=7.6cm]f37r3) {генерирует инструмент; коммитятся};
+    \node at ([xshift=7.6cm]f37r4) {интерфейс может жить в домене};
+    \node at ([xshift=7.6cm]f37r5) {регистрация одной строкой};
+  \end{tikzpicture}
+
+  \slidegap
+  \aside{Три проекта: домен, доступ к данным, веб. Ссылки --- \hi{в одну сторону}:
+    домен не ссылается ни на что.}
+\end{frame}
+
+% 38
+\begin{frame}[plain]
+  \keyline{Сущность --- обычный класс без атрибутов;\\ всё про базу --- в классе
+    конфигурации.\\ Контекст --- scoped, один на запрос, и ничего больше.}
+\end{frame}
+
+% ========================================================= 4. MIGRATIONS ==
+\section{4. Миграции}
+
+% 39
+\begin{frame}[plain]
+  \sectionopener{4}{Миграции}{Схема как код: изменение базы живёт \hi{рядом} с
+    изменением модели.}
+\end{frame}
+
+% 40
+\begin{frame}{Как устроены миграции}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize,
+      tb/.style={box,minimum width=2.9cm,minimum height=1.1cm}]
+      \node[tb] (m1) at (0,0)    {\textbf{модель}\\сущности и конфигурации};
+      \node[tb] (m2) at (0,-1.6) {\textbf{снимок}\\модель в прошлый раз};
+      \node[tb,draw=accent,line width=1.0pt] (m3) at (4.9,-0.8)
+        {\textbf{класс миграции}\\\texttt{Up} и \texttt{Down}};
+      \node[tb] (m4) at (9.8,-0.8) {\textbf{таблица истории}\\что уже применено};
+      \draw[arr] (m1.east) -- (m3.west);
+      \draw[arr] (m2.east) -- (m3.west);
+      \draw[arra] (m3) -- node[above,font=\scriptsize,text=accent] {применить} (m4);
+      \node[font=\scriptsize,text=muted] at (2.45,-0.8) {разница};
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \begin{cbul}{accent}
+    \item класс и снимок коммитятся \hi{вместе} с изменением сущности
+    \item применить --- выполнить все, которых нет в таблице истории, по порядку
+    \item снимок руками не редактируют: конфликт --- пересоздать миграцию
+  \end{cbul}
+\end{frame}
+
+% 41
+\begin{frame}[fragile]{Рабочий цикл}
+  \slidetop
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ dotnet ef migrations add AddOrderStatusIndex
+Build started...
+Build succeeded.
+Done. To undo this action, use 'ef migrations remove'
+$ dotnet ef migrations list
+Build started...
+Build succeeded.
+20261112060351_Initial
+20261112060513_AddOrderStatusIndex (Pending)
+\end{lstlisting}
+
+\begin{lstlisting}[style=csharp,basicstyle=\codexs]
+migrationBuilder.CreateIndex(
+    name: "ix_orders_status", table: "orders", column: "status");
+\end{lstlisting}
+
+  \rulegap
+  \aside{Изменили модель --- добавили --- \hi{прочитали} --- применили. Имя ---
+    описание изменения. Применённую миграцию \lo{не редактируют}.}
+\end{frame}
+
+% 42
+\begin{frame}[fragile]{Что здесь не так?}
+  \slidetop
+\begin{lstlisting}[style=csharp,basicstyle=\codesm]
+public partial class AddOrderArchive : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.AddColumn<string>(
+            name: "metadata", table: "orders", type: "jsonb", nullable: true);
+
+        migrationBuilder.Sql(
+            "ALTER TABLE orders ADD COLUMN archived_at TIMESTAMPTZ; " +
+            "CREATE INDEX CONCURRENTLY ix_orders_archived ON orders (archived_at);");
+    }
+
+    protected override void Down(MigrationBuilder migrationBuilder) { /* ... */ }
+}
+\end{lstlisting}
+\end{frame}
+
+% 43
+\begin{frame}[fragile]{Три ошибки}
+  \vspace{0.3em}
+\begin{lstlisting}[style=csharp,basicstyle=\codexs]
+migrationBuilder.AddColumn<string>(
+    name: "metadata", table: "orders", type: "jsonb", nullable: true);
+migrationBuilder.Sql(
+    "ALTER TABLE orders ADD COLUMN archived_at TIMESTAMPTZ; " +
+    "CREATE INDEX CONCURRENTLY ix_orders_archived ON orders (archived_at);");
+\end{lstlisting}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm,breaklines=true,breakatwhitespace=true,breakindent=4em]
+$ dotnet ef database update
+...
+Npgsql.PostgresException (0x80004005): 25001: CREATE INDEX CONCURRENTLY cannot run inside a transaction block
+\end{lstlisting}
+
+  \rulegap
+  {\renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{@{}L{3.2cm}L{9.6cm}@{}}
+    \lo{\textbf{тип строкой}} & \texttt{jsonb} --- тип одной базы: миграция
+      привязана к провайдеру \\
+    \lo{\textbf{сырой SQL}}   & диалект; колонка не попадёт в снимок --- модель
+      разойдётся со схемой \\
+    \lo{\textbf{транзакция}}  & миграция идёт в транзакции --- падает и на
+      PostgreSQL \\
+  \end{tabular}}
+\end{frame}
+
+% 44
+\begin{frame}[plain]
+  \vote{При старте приложение само применяет миграции. Что не так?}
+\end{frame}
+
+% 45
+\begin{frame}{Кто применяет миграции}
+  \slidetop
+  \versus{Шаг поставки}{%
+    \begin{cbul}{accent}
+      \item один раз, до выкладки
+      \item из конвейера сборки
+      \item SQL-скрипт или исполняемый файл
+      \item роль с правом менять схему
+    \end{cbul}}{Приложение на старте}{%
+    \begin{cbul}{alt}
+      \item два экземпляра --- две попытки
+      \item вторая падает или удваивает данные
+      \item приложению нужны права на схему
+      \item ошибка в коде --- ошибка в схеме
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Приложение стартует уже на новой схеме, с ролью, которая умеет
+    \hi{только данные}.}
+\end{frame}
+
+% 46
+\begin{frame}[plain]
+  \keyline{Миграция выводится из модели и не знает провайдера.\\ Применяется
+    отдельным шагом до выкладки, а не на старте.}
+\end{frame}
+
+% ====================================== 5. QUERIES, RULES, ALTERNATIVES ==
+\section{5. Запросы, грабли и альтернативы}
+
+% 47
+\begin{frame}[plain]
+  \sectionopener{5}{Запросы, грабли и альтернативы}{Чтение --- девяносто
+    процентов работы с базой и \hi{сто} процентов сюрпризов.}
+\end{frame}
+
+% 48
+\begin{frame}{Три способа загрузить связи}
+  \slidetop
+  {\renewcommand{\arraystretch}{1.6}
+  \begin{tabular}{@{}L{2.6cm}L{4.4cm}L{5.8cm}@{}}
+    \hi{\textbf{eager}}  & вместе, одним запросом   & \texttt{Include} --- вы знаете
+      заранее, что нужно \\
+    \textbf{explicit}    & потом, отдельным вызовом & нужно ли --- решается по ходу \\
+    \lo{\textbf{lazy}}   & сама, при обращении      & свойство идёт в базу:
+      \lo{N+1} \\
+  \end{tabular}}
+
+  \slidegap
+  \aside{\texttt{Include} умеет вложенность и фильтр: условие уходит в
+    соединение, а не в память.}
+\end{frame}
+
+% 49
+\begin{frame}[fragile]{N+1}
+  \slidetop
+  \claim{Обращение к свойству выглядит как \lo{чтение поля}.}
+
+\begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=|]
+|\mk{f49n1}|var orders = await context.Orders.ToListAsync(ct);
+
+int items = 0;
+foreach (var order in orders)
+|\mk{f49n2}|    items += order.Items.Count;
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=8.8cm]f49n1) {один запрос за заказами};
+    \node[text=alt] at ([xshift=8.8cm]f49n2) {и по одному на каждый заказ};
+  \end{tikzpicture}
+
+  \rulegap
+  {\renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{@{}L{3.4cm}l@{}}
+    \lo{ленивая загрузка}       & {\codexs orders: 100, items: 200, commands: 101} \\
+    \hi{\texttt{Include}}       & {\codexs orders: 100, items: 200, commands: 1} \\
+  \end{tabular}}
+
+  \rulegap
+  \aside{На дашборде --- гребёнка одинаковых отрезков. Ленивую загрузку в сервисе
+    \lo{не включать}.}
+\end{frame}
+
+% 50
+\begin{frame}[fragile]{Проекция вместо сущности}
+  \vspace{0.3em}
+\begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
+|\mk{f50p1}|var orders = await context.Orders
+|\mk{f50p2}|    .Include(o => o.Items)
+    .Where(o => o.CustomerEmail == email)
+|\mk{f50p3}|    .ToListAsync(ct);
+var summaries = orders
+|\mk{f50p4}|    .Select(o => new OrderSummaryDto(o.Id, o.Status, o.Items.Count))
+    .ToList();
+
+|\mk{f50p5}|var summaries = await context.Orders
+    .Where(o => o.CustomerEmail == email)
+|\mk{f50p6}|    .Select(o => new OrderSummaryDto(o.Id, o.Status, o.Items.Count))
+    .ToListAsync(ct);
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node[text=alt] at ([xshift=10.8cm]f50p1) {\textbf{было}};
+    \node at ([xshift=10.8cm]f50p2) {все позиции целиком};
+    \node at ([xshift=10.8cm]f50p3) {всё отслеживается};
+    \node at ([xshift=10.8cm]f50p4) {DTO --- в памяти};
+    \node[text=accent] at ([xshift=10.8cm]f50p5) {\textbf{стало}};
+    \node at ([xshift=10.8cm]f50p6) {DTO --- в запросе};
+  \end{tikzpicture}
+
+  \slidegap
+  \aside{Читаете, чтобы показать, --- \hi{проецируйте}. Сущность целиком --- только
+    чтобы её менять.}
+\end{frame}
+
+% 51
+\begin{frame}[fragile]{Два SQL}
+  \slidetop
+  \eyebrow{было}
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+SELECT o.id, o.customer_email, o.status, o.total, o0.id, o0.order_id, o0.quantity, o0.sku
+FROM orders AS o
+LEFT JOIN order_items AS o0 ON o.id = o0.order_id
+WHERE o.customer_email = @email
+ORDER BY o.id
+\end{lstlisting}
+
+  \rulegap
+  \eyebrow{стало}
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+SELECT o.id, o.status, (
+    SELECT count(*)::int
+    FROM order_items AS o0
+    WHERE o.id = o0.order_id)
+FROM orders AS o
+WHERE o.customer_email = @email
+\end{lstlisting}
+
+  \rulegap
+  \aside{Разница в SQL --- и есть разница в \hi{нагрузке на базу}.}
+\end{frame}
+
+% 52
+\begin{frame}{Три способа увидеть SQL}
+  \slidetop
+  \claim{Написали запрос --- посмотрели SQL --- \hi{сравнили} с ожиданием.}
+
+  {\renewcommand{\arraystretch}{1.6}
+  \begin{tabular}{@{}L{3.6cm}L{9.2cm}@{}}
+    \hi{\textbf{лог}}                    & категория команд базы на уровне
+      \texttt{Information}: текст, параметры, длительность \\
+    \hi{\textbf{\texttt{ToQueryString()}}} & текст SQL до выполнения: в отладчике и
+      в тесте \\
+    \hi{\textbf{дашборд}}                & отрезок на каждый запрос; видно, сколько
+      их на один HTTP-запрос \\
+  \end{tabular}}
+
+  \slidegap
+  \aside{Значения параметров в логе --- только в разработке: это персональные
+    данные. SQL верный, а запрос медленный --- это \lo{план}, а не ORM.}
+\end{frame}
+
+% 53
+\begin{frame}{Отслеживание изменений}
+  \slidetop
+  \claim{Состояние живёт \lo{между строчками} вашего кода.}
+
+  \begin{cbul}{alt}
+    \item метод изменил заказ и не сохранил --- сохранил другой метод, вместе со
+      своим
+    \item объект отдали наружу --- чужое изменение «на всякий случай» сохранилось
+    \item загрузили без отслеживания, изменили --- не сохранилось
+  \end{cbul}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  {\large Изменение и сохранение --- \hi{в одном методе}, рядом.}
+
+  \rulegap
+  \aside{Меняют методом сущности с правилом, а не сеттером. Record --- для DTO:
+    \texttt{with} создаёт новый объект, отслеживатель следит за старым.}
+\end{frame}
+
+% 54
+\begin{frame}[fragile]{Массовые операции}
+  \vspace{0.3em}
+\begin{lstlisting}[style=csharp,basicstyle=\codexxs,escapechar=|]
+|\mk{f54z1}|var stale = await context.Orders
+    .Where(o => o.Status == OrderStatus.New && o.CreatedAt < cutoff)
+    .ToListAsync(ct);
+foreach (var order in stale) order.Cancel();
+|\mk{f54z2}|await context.SaveChangesAsync(ct);
+
+|\mk{f54z3}|await context.Orders
+    .Where(o => o.Status == OrderStatus.New && o.CreatedAt < cutoff)
+    .ExecuteUpdateAsync(
+        s => s.SetProperty(o => o.Status, OrderStatus.Cancelled), ct);
+
+|\mk{f54z4}|options.UseNpgsql(cs, npgsql => npgsql.EnableRetryOnFailure());
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node[text=alt] at ([xshift=10.2cm]f54z1) {\textbf{было}: N объектов};
+    \node at ([xshift=10.2cm]f54z2) {и N команд};
+    \node[text=accent] at ([xshift=10.2cm]f54z3) {\textbf{стало}: одна команда};
+    \node at ([xshift=10.2cm]f54z4) {повтор при сбое базы};
+  \end{tikzpicture}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+      UPDATE orders AS o
+      SET status = @p
+      WHERE o.status = 'New' AND o.created_at < @cutoff
+\end{lstlisting}
+
+  \aside{Команда идёт \lo{мимо отслеживателя}: не смешивайте в одном контексте.}
+\end{frame}
+
+% 55
+\begin{frame}[plain]
+  \statement{ORM превращает объекты в \lo{мешки данных}, а поведение уезжает в
+    сервисы.\par\rulegap
+    {\normalsize\color{muted}Егор Бугаенко, «ORM Is an Offensive Anti-Pattern»}}
+\end{frame}
+
+% 56
+\begin{frame}{Что с этим делать}
+  \slidetop
+  \versus{Чтение}{%
+    \begin{cbul}{accent}
+      \item проекция в DTO
+      \item без сущностей вовсе
+      \item без отслеживания
+    \end{cbul}}{Запись}{%
+    \begin{cbul}{alt}
+      \item загрузить агрегат целиком
+      \item вызвать метод с правилом
+      \item сохранить рядом
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  {\large ORM --- генератор SQL и маппинга, \hi{а не архитектура}.}
+
+  \rulegap
+  \aside{Агрегат --- то, что меняется вместе: заказ с позициями. Границы агрегата
+    --- границы транзакции.}
+\end{frame}
+
+% 57
+\begin{frame}{Альтернативы}
+  \slidetop
+  {\renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{@{}L{3.0cm}L{4.9cm}L{4.9cm}@{}}
+    & \colhead{accent}{что это} & \colhead{alt}{когда} \\
+    \hi{\textbf{EF Core}} & LINQ, отслеживание, миграции      & запросов мало, и они
+      простые \\
+    \textbf{Dapper}       & вы пишете SQL, он делает маппинг  & отчёты, аналитика,
+      оконные функции \\
+    \textbf{linq2db}      & тот же LINQ, ближе к SQL, без отслеживания & команда живёт
+      в SQL и не хочет магии \\
+  \end{tabular}}
+
+  \slidegap
+  \aside{Часто вместе: EF Core --- запись и простое чтение, Dapper --- сложное.
+    Все работают через \hi{один драйвер}.}
+\end{frame}
+
+% 58
+\begin{frame}[plain]
+  \keyline{Читаете --- проецируйте; меняете --- сохраняйте рядом.\\
+    Смотрите SQL после каждого нового запроса.\\
+    ORM --- генератор, а не архитектура.}
+\end{frame}
+
+\end{document}
