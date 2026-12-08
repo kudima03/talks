@@ -25,51 +25,70 @@ Testing, which was Л15, is now Л14, and the course is fourteen lectures.
 The merge selected and renumbered; it did not rewrite. Every kept frame is the
 original frame, and every kept paragraph is the original paragraph with only
 its cross-references changed («в следующей лекции» → «в последнем разделе»,
-«из пятнадцатой» → «из следующей»). Written new: two section openers (26, 47),
-two keylines (38, 58), and the short bridging paragraphs in the script.
+«из пятнадцатой» → «из следующей»). Written new: two section openers (25, 46),
+two keylines (37, 57), and the short bridging paragraphs in the script.
+
+### After the merge (author's review)
+
+- **Frame 4 is new**: «Модель данных: один заказ в пяти семействах» — the same
+  order as rows of two tables, one nested document, a key and bytes, separate
+  columns, nodes and edges. It is a drawing, not captured output. Its script
+  paragraphs (what is stored as a whole, where the relation lives, who knows
+  the structure) replace the one-paragraph tour of the other four families.
+- **Two frames were removed at the author's request**: «Два ответа» (shop /
+  game feed, was 6) and «Поток строк» (the run output of the reader, was 19).
+  Their paragraphs stay in the script as voice. So did the «не держать весь
+  HTTP-запрос» item of frame 13: gone from the slide, still said aloud.
+- **The register of the slides is strict.** Slide text is formal: no
+  metaphors and no colloquialisms («без магии», «грабли», «боли», «поездки»,
+  the taxi), no «вы» / «ваш код» on a slide, titles that name the subject
+  («Критерии выбора», «Число обращений к базе», «Найдите ошибки»). The script
+  stays spoken and keeps its images. Do not bring the old wording back onto a
+  slide; the one exception is the attributed Bugayenko line on 54.
 
 ## Shape
 
-- **58 frames**: title 1, §1 2–9, §2 10–25, §3 26–38, §4 39–46, §5 47–58.
+- **57 frames**: title 1, §1 2–9, §2 10–24, §3 25–37, §4 38–45, §5 46–57.
   Timings 10 + 25 + 20 + 10 + 15 = 80. The course cap is 60.
 - **The split is deliberate: EF Core is the main part** (45 minutes), ADO.NET
   is the foundation under it (25), the choice of a database is the lead-in
-  (10). Do not rebalance toward the driver.
-- **§3 opens with the bridge**: three pains (27), LINQ → SQL (28), the
-  mechanism (29) — and only then EF Core itself (30). It is what makes one
+  (10; by word count §1 now runs closer to 13–14 — see «Открытые вопросы»). Do
+  not rebalance toward the driver.
+- **§3 opens with the bridge**: three drawbacks of hand-written code (26),
+  LINQ → SQL (27), the mechanism (28) — and only then EF Core itself (29). It is what makes one
   lecture out of two; keep the bridge before the model.
-- **Two `\vote` frames**: 22 (the glued query) and 44 (migrations at startup).
-  Frame 42 is the third `[ВОПРОС В ЗАЛ]`: the bad migration under the title
-  «Что здесь не так?». Every other question goes by voice — marker removed,
+- **Two `\vote` frames**: 21 (the concatenated query) and 43 (migrations at
+  startup). Frame 41 is the third `[ВОПРОС В ЗАЛ]`: the bad migration under the
+  title «Найдите ошибки». Every other question goes by voice — marker removed,
   paragraph kept.
-- **Keylines close all five sections** (9, 25, 38, 46, 58). Frame 55 is the
+- **Keylines close all five sections** (9, 24, 37, 45, 57). Frame 54 is the
   deck's one `\statement` (the Bugayenko line, with the source under it); the
   «ни один байт снаружи» statement of the old Л13 is voice only, so that
   there is one. No `\shout`, no speaker notes, no lab mentions on slides.
 - **Script listings are cut for the slides, not rewritten**: 18 shows only the
-  reader part of `ReadForCustomerAsync`; the transaction is split over 20–21;
-  the script's one entity + configuration listing is two frames (31, 32); long
+  reader part of `ReadForCustomerAsync`; the transaction is split over 19–20;
+  the script's one entity + configuration listing is two frames (30, 31); long
   lines are broken so the text labels clear the code. Labels beside listings
   are text placed with `\mk` marks (two pdflatex passes); mark names carry the
-  frame number (`f15c1`).
-- **Frames 23–24 use `count(*)` and a `::text` cast**, not the script's
+  frame number the frame had at the merge (`f20x1` now sits on frame 19) —
+  they only have to be unique, do not rename them.
+- **Frames 22–23 use `count(*)` and a `::text` cast**, not the script's
   `select *` — see «Открытые вопросы» in `README.md`. Do not align them with
   the script without re-running.
 - **The two halves use two scratch schemas**: `orders` with `customer_id` and
-  a `products` table on 15–24, `orders` with `customer_email` on 28–54. Left as
+  a `products` table on 15–23, `orders` with `customer_email` on 27–53. Left as
   is because the output is real; do not unify by editing listings.
-- **Frame 37's tree is ASCII** (indentation, no box-drawing characters); the
+- **Frame 36's tree is ASCII** (indentation, no box-drawing characters); the
   script keeps the drawn tree and its Russian comments, the slide carries them
   as labels.
 - A `\colhead` containing «Й» sits lower than its neighbour in `\versus`;
-  frame 6's heads («Магазин» / «Лента игры») avoid it.
+  choose heads without it.
 
 ### Cut in the merge
 
 Voice only now (the paragraph stayed or was condensed, the frame went): the
-«какие базы вы знаете» and «интернет-магазин» votes, the other four families,
-consistency and scaling, the relational vocabulary and constraints, the pool
-per process, the `break` out of a reader, check-in-one-command, where a
+«какие базы вы знаете» and «интернет-магазин» votes, the shop / game-feed pair of answers, consistency
+and scaling, the relational vocabulary and constraints, the pool per process, the reader's run output, the `break` out of a reader, check-in-one-command, where a
 parameter does not save, relational algebra, client evaluation (one
 paragraph: Л5 promised it for Л13), names and the snake-case
 convention, «чего в контексте нет», the singleton vote, «как правильно» for a
@@ -90,31 +109,34 @@ If a slot opens, the first candidates to come back are the concurrency token
 
 ## Slides — how they were checked
 
-Nothing was re-run for the merge: the frames are the checked frames of the two
-decks, and the merged deck was built and every page looked at.
+Nothing was re-run for the merge or for the review after it: the frames are
+the checked frames of the two decks with their prose reworded, frame 4 is a
+drawing, and the deck was built and every page looked at after each change.
+Listings and terminal output were not touched by the rewording.
 
-**Frames 14–24 (driver).** Scratch `dotnet new console -n HelloWorld`, SDK
+**Frames 14–23 (driver).** Scratch `dotnet new console -n HelloWorld`, SDK
 **10.0.114**, **Npgsql 10.0.3**, **PostgreSQL 18** in a container; not in the
 repo. The program takes a mode, so slide commands are `dotnet run -- <mode>`:
 14 `leak` (`Maximum Pool Size=3;Timeout=3`; the one-line exception is wrapped
-on the slide), 15 `count`, 18–19 `read`, 20–21 `tx` (the exception message is
-English on the slide, Russian in the script), 23 `inject`, 24 `param`. SQL on
-8 and 28 is text, not run; 28's SQL is the script's, not captured from EF
+on the slide), 15 `count`, 18 `read` (its run output was on the frame
+cut later), 19–20 `tx` (the exception message is English on the slide, Russian
+in the script), 22 `inject`, 23 `param`. SQL on 8 and 27 is text, not run;
+27's SQL is the script's, not captured from EF
 Core.
 
-**Frames 31–54 (EF Core).** Scratch `dotnet new console -n HelloWorld`: SDK
+**Frames 30–53 (EF Core).** Scratch `dotnet new console -n HelloWorld`: SDK
 **10.0.114**, EF Core and `dotnet-ef` **10.0.15**, Npgsql provider **10.0.3**,
 `EFCore.NamingConventions` **10.0.1**, PostgreSQL **17** in Docker. Output is
-real; `...` marks omitted lines, and one long line on 43 is wrapped by
+real; `...` marks omitted lines, and one long line on 42 is wrapped by
 `breaklines`.
 
 | Frames | How it was checked |
 |---|---|
-| 34, 51 | `ToQueryString()` with the snake-case convention; 51 omits the leading `-- @email=…` line that 34 shows. |
-| 41 | `dotnet ef migrations add / list`. |
-| 42, 43 | The script's migration applied for real: `25001: CREATE INDEX CONCURRENTLY cannot run inside a transaction block`. |
-| 49 | 100 orders, a command-counting interceptor: 101 commands with lazy-loading proxies, 1 with `Include`. |
-| 54 | SQL from the `Database.Command` log, indentation as logged. The scratch entity adds `CreatedAt` and `Cancel()`, which the script's entity listing lacks. |
+| 33, 50 | `ToQueryString()` with the snake-case convention; 50 omits the leading `-- @email=…` line that 33 shows. |
+| 40 | `dotnet ef migrations add / list`. |
+| 41, 42 | The script's migration applied for real: `25001: CREATE INDEX CONCURRENTLY cannot run inside a transaction block`. |
+| 48 | 100 orders, a command-counting interceptor: 101 commands with lazy-loading proxies, 1 with `Include`. |
+| 53 | SQL from the `Database.Command` log, indentation as logged. The scratch entity adds `CreatedAt` and `Cancel()`, which the script's entity listing lacks. |
 
 ## Lab
 

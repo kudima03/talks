@@ -67,18 +67,17 @@
 \end{frame}
 
 % ==================================================== 1. DATABASE FAMILIES ==
-\section{1. Какие бывают базы}
+\section{1. Семейства баз данных}
 
 % 2
 \begin{frame}[plain]
-  \sectionopener{1}{Какие бывают базы}{Выбор базы \hi{переживёт} весь
-    остальной код.}
+  \sectionopener{1}{Семейства баз данных}{Выбор базы --- \hi{самое долговечное} решение в проекте.}
 \end{frame}
 
 % 3
 \begin{frame}{Пять семейств}
   \slidetop
-  \claim{Семейство --- это \hi{форма данных} и вопросы к ним.}
+  \claim{Семейство определяют \hi{модель данных} и класс запросов.}
 
   \begin{center}
     \begin{tikzpicture}
@@ -100,27 +99,89 @@
   \end{center}
 
   \slidegap
-  \aside{«Чем отличаются?» --- «синтаксисом» --- это разница \lo{внутри} одного
-    семейства. Не знаете, что нужно, --- нужно \hi{реляционное}.}
+  \aside{Различия в синтаксисе --- это различия \lo{внутри} одного семейства. Выбор по умолчанию --- \hi{реляционная} модель.}
 \end{frame}
 
 % 4
-\begin{frame}{Четыре вопроса выбора}
+\begin{frame}{Модель данных: один заказ в пяти семействах}
   \slidetop
-  \claim{Выбор базы --- решение про \hi{запросы}, а не про моду.}
+  \claim{Семейства различаются \hi{единицей хранения} и способом выразить связь.}
 
-  {\renewcommand{\arraystretch}{1.5}
-  \begin{tabular}{@{}L{4.6cm}L{8.2cm}@{}}
-    \textbf{какой формы данные}       & таблицы, документы, пары, сеть связей,
-      измерения во времени \\
-    \hi{\textbf{какие будут запросы}} & главный: что мы будем \hi{спрашивать} \\
-    \textbf{какая согласованность}    & деньги или лайки \\
-    \textbf{как масштабировать}       & одна большая машина или много узлов \\
-  \end{tabular}}
+  \begin{center}
+    \begin{tikzpicture}[
+      mcell/.style={box,minimum width=2.45cm,minimum height=2.3cm,inner sep=2pt},
+      mhd/.style={font=\footnotesize\bfseries,above=0.3em,text height=1.6ex,text depth=0.5ex},
+      mcap/.style={font=\scriptsize,text=muted,align=center,below=0.35em},
+      mtt/.style={font=\scriptsize\ttfamily,align=left,inner sep=0pt},
+      mlbl/.style={font=\tiny,text=muted,inner sep=0pt},
+      mpart/.style={draw=hairline,line width=0.6pt,fill=paper,font=\scriptsize\ttfamily,
+        text width=2.0cm,align=left,minimum height=0.5cm,inner sep=2pt},
+      mvx/.style={draw=ink,line width=0.6pt,fill=paper,font=\scriptsize,
+        minimum width=0.74cm,minimum height=0.44cm,inner sep=1pt}]
+      \foreach \i/\t/\c in {
+          1/реляционные/{связь --- ссылкой},
+          2/документные/{связь --- вложенностью},
+          3/ключ-значение/{связей нет},
+          4/колоночные/{таблица по столбцам},
+          5/графовые/{связь хранится}} {
+        \node[mcell] (d\i) at ({(\i-1)*2.78},0) {};
+        \node[mhd] at (d\i.north) {\t};
+        \node[mcap] at (d\i.south) {\c};
+      }
+      \node[mcell,draw=accent,line width=1.0pt] at (0,0) {};
+      % relational: rows of two tables, tied by a key
+      \node[mlbl,anchor=west] at (-1.02,0.86) {orders};
+      \node[mtt,anchor=west]  at (-1.02,0.54) {\hi{7} | \lo{42} | 590};
+      \node[mlbl,anchor=west] at (-1.02,0.06) {order\_items};
+      \node[mtt,anchor=west]  at (-1.02,-0.26) {\lo{7} | A | 2};
+      \node[mtt,anchor=west]  at (-1.02,-0.6) {\lo{7} | B | 1};
+      % document: one nested document
+      \node[mtt] at (2.78,0)
+        {\{ id: \hi{7},\\\ \ client: \{..\},\\\ \ items: [\\\ \ \ \ \{A, 2\},\\\ \ \ \ \{B, 1\} ] \}};
+      % key-value: a key and opaque bytes
+      \node[mtt] (kk) at (5.56,0.62) {"order:\hi{7}"};
+      \node[mpart,fill=codebg,align=center] (kv) at (5.56,-0.42) {7b 22 69 64 ..};
+      \draw[arr] (kk) -- (kv);
+      \node[mlbl] at (5.56,-0.9) {байты};
+      % columnar: each column stored apart
+      \node[mpart] at (8.34,0.62)  {id \ \ \ \ 7 \ 8};
+      \node[mpart] at (8.34,0)     {client 42 17};
+      \node[mpart] at (8.34,-0.62) {total 590 99};
+      % graph: nodes and stored edges
+      \node[mvx] (gc) at (10.42,0.62) {42};
+      \node[mvx,draw=accent,line width=0.9pt] (go) at (11.82,0.62) {\hi{7}};
+      \node[mvx] (ga) at (11.1,-0.7) {A};
+      \node[mvx] (gb) at (11.98,-0.7) {B};
+      \draw[arr] (gc) -- (go);
+      \draw[arr] (go) -- (ga.north);
+      \draw[arr] (go) -- (gb.north);
+      \node[mlbl] at (11.12,0.86) {заказал};
+      \node[mlbl] at (10.62,-0.08) {содержит};
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \aside{Три признака модели: единица хранения, способ выразить связь, место
+    описания структуры --- \hi{база} или \lo{приложение}.}
 \end{frame}
 
 % 5
-\begin{frame}{Одни данные, разная цена}
+\begin{frame}{Критерии выбора}
+  \slidetop
+  \claim{Базу выбирают по \hi{запросам}, а не по популярности.}
+
+  {\renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{@{}L{4.6cm}L{8.2cm}@{}}
+    \textbf{форма данных}       & таблицы, документы, пары, сеть связей,
+      измерения во времени \\
+    \hi{\textbf{запросы}} & главный критерий: какие \hi{вопросы} задаются данным \\
+    \textbf{согласованность} & строгая (платежи) или в конечном счёте (счётчики) \\
+    \textbf{масштабирование} & один узел с репликой или распределённый кластер \\
+  \end{tabular}}
+\end{frame}
+
+% 6
+\begin{frame}{Одни данные, разная стоимость запросов}
   \slidetop
   \claim{Заказы: номер, клиент, дата, сумма, позиции.}
 
@@ -136,53 +197,27 @@
   \end{tabular}}
 
   \slidegap
-  \aside{Стоимость вопросов различается в \lo{тысячи} раз --- и вы платите её
-    каждый день.}
-\end{frame}
-
-% 6
-\begin{frame}{Два ответа}
-  \slidetop
-  \versus{Магазин}{%
-    \begin{cbul}{accent}
-      \item отчёты поперёк заказов
-      \item клиент в тысяче заказов
-      \item запросы заранее не все известны
-      \item \hi{реляционная}
-    \end{cbul}}{Лента игры}{%
-    \begin{cbul}{alt}
-      \item миллион записей в секунду
-      \item игрок --- ключ
-      \item только «последние сто по игроку»
-      \item \lo{широкостолбцовая}
-    \end{cbul}}
-
-  \slidegap
-  \hrulethin{0.42}
-  \rulegap
-  \aside{Модный ответ выбирают по статье, правильный --- по запросам. Спросите:
-    какие отчёты, по чему искать, что хранить как историю.}
+  \aside{Стоимость одного и того же запроса различается в \lo{тысячи} раз --- и оплачивается при каждом выполнении.}
 \end{frame}
 
 % 7
-\begin{frame}{Почему PostgreSQL}
+\begin{frame}{PostgreSQL как выбор по умолчанию}
   \slidetop
-  \claim{Выбор \hi{по умолчанию}, если нет причины иначе.}
+  \claim{Выбор \hi{по умолчанию}, если нет оснований для другого.}
 
   \begin{cbul}{accent}
     \item открытый и бесплатный
     \item следует стандарту SQL строже большинства
     \item JSON, полнотекстовый поиск, расширения
-    \item его знает любая инфраструктура и любое облако
+    \item поддерживается любой инфраструктурой и любым облаком
   \end{cbul}
 
   \slidegap
-  \aside{SQLite --- база в одном файле, для локальных утилит. В проде ---
-    управляемый сервис: код тот же, копии и обновления делает провайдер.}
+  \aside{SQLite --- база в одном файле, для локальных утилит. В эксплуатации --- управляемый сервис: код тот же, резервные копии и обновления --- на провайдере.}
 \end{frame}
 
 % 8
-\begin{frame}[fragile]{Одна схема}
+\begin{frame}[fragile]{Реляционная схема}
   \slidetop
   \begin{center}
     \begin{tikzpicture}[font=\footnotesize,
@@ -204,31 +239,28 @@ where o.customer_id = 42;
 \end{lstlisting}
 
   \rulegap
-  \aside{Связь --- \lo{ссылкой}, а не вложенностью. SQL говорит «что»; «как» ---
-    решает планировщик.}
+  \aside{Связь выражена \lo{ссылкой}, а не вложенностью. SQL декларативен: способ выполнения выбирает планировщик.}
 \end{frame}
 
 % 9
 \begin{frame}[plain]
-  \keyline{Семейства отличаются тем, что они делают быстро.\\
-    Базу выбирают по запросам, а не по моде.}
+  \keyline{Семейства различаются моделью данных\\ и запросами, которые выполняют эффективно.\\ Базу выбирают по запросам.}
 \end{frame}
 
 % ============================================================ 2. ADO.NET ==
-\section{2. ADO.NET без магии}
+\section{2. ADO.NET: уровень драйвера}
 
 % 10
 \begin{frame}[plain]
-  \sectionopener{2}{ADO.NET --- как оно работает без магии}{Под любой ORM лежит
-    \hi{ровно это}.}
+  \sectionopener{2}{ADO.NET: уровень драйвера}{Любая ORM работает \hi{поверх} этого уровня.}
 \end{frame}
 
 % 11
-\begin{frame}{Что под ORM}
+\begin{frame}{Уровни под ORM}
   \slidetop
   \begin{center}
     \begin{tikzpicture}
-      \foreach \i/\t in {1/{ваш код},2/{\textbf{ADO.NET}\\общие абстракции},
+      \foreach \i/\t in {1/{код\\приложения},2/{\textbf{ADO.NET}\\общие абстракции},
                          3/{\textbf{драйвер}\\Npgsql},4/{сетевой\\протокол},5/{база}} {
         \node[box,minimum width=2.55cm,minimum height=1.1cm,inner sep=2pt,
               font=\footnotesize] (l\i) at ({(\i-1)*2.85},0) {\t};
@@ -244,8 +276,8 @@ where o.customer_id = 42;
   \slidegap
   \begin{cbul}{accent}
     \item пять абстракций: соединение, команда, параметр, читатель, транзакция
-    \item драйвер реализует их и говорит с базой по её протоколу
-    \item ORM внутри делает то, что сегодня сделаем \hi{руками}
+    \item драйвер реализует их и обменивается с базой по её протоколу
+    \item ORM выполняет те же действия, что сегодня выполним \hi{вручную}
   \end{cbul}
 \end{frame}
 
@@ -254,7 +286,7 @@ where o.customer_id = 42;
   \slidetop
   \begin{center}
     \begin{tikzpicture}[font=\footnotesize]
-      \node[box,minimum width=2.5cm,minimum height=1.9cm] (code) at (0,0) {ваш код};
+      \node[box,minimum width=2.5cm,minimum height=1.9cm] (code) at (0,0) {код\\приложения};
       \node[draw=accent,line width=1.0pt,fill=codebg,minimum width=4.4cm,
             minimum height=1.9cm] (pool) at (5.9,0) {};
       \node[font=\scriptsize\bfseries,text=accent,above=0.25em] at (pool.north) {ПУЛ};
@@ -272,7 +304,7 @@ where o.customer_id = 42;
   \end{center}
 
   \slidegap
-  {\large Настоящее соединение живёт \hi{долго}, ваш объект --- \lo{секунды}.}
+  {\large Физическое соединение живёт \hi{долго}, объект соединения --- \lo{секунды}.}
 
   \rulegap
   \aside{Пул включён по умолчанию; предел --- порядка ста соединений на процесс,
@@ -280,29 +312,27 @@ where o.customer_id = 42;
 \end{frame}
 
 % 13
-\begin{frame}{Два правила}
+\begin{frame}{Два правила работы с соединением}
   \slidetop
   \versus{Открывать поздно, закрывать рано}{%
     \begin{cbul}{accent}
       \item взять ровно перед запросом
       \item вернуть сразу после
-      \item не держать весь HTTP-запрос
     \end{cbul}}{Всегда using}{%
     \begin{cbul}{alt}
       \item \texttt{Dispose} --- это возврат в пул
-      \item забыли --- не вернётся
-      \item сто забытых --- пул пуст
+      \item без него соединение не возвращается
+      \item сто невозвращённых --- пул исчерпан
     \end{cbul}}
 
   \slidegap
   \hrulethin{0.42}
   \rulegap
-  \aside{Такси вызывают на поездку и отпускают по приезде. Машину у подъезда
-    «на всякий случай» отнимают у ста других вызовов.}
+  \aside{Соединение, удерживаемое без запроса, \lo{недоступно} остальным запросам процесса.}
 \end{frame}
 
 % 14
-\begin{frame}[fragile]{Утечка}
+\begin{frame}[fragile]{Утечка соединений}
   \slidetop
 \begin{lstlisting}[style=csharp,basicstyle=\codesm]
 for (int i = 1; ; i++)
@@ -322,12 +352,11 @@ or 'Timeout' (currently 3 seconds) in your connection string.
 \end{lstlisting}
 
   \rulegap
-  \aside{Выглядит как «база тормозит», хотя база \lo{свободна}. Метрика пула
-    «занято» на уровне предела --- подпись утечки.}
+  \aside{Симптом --- рост времени ответа при \lo{свободной} базе. Признак утечки --- число занятых соединений пула на уровне предела.}
 \end{frame}
 
 % 15
-\begin{frame}[fragile]{Одно значение}
+\begin{frame}[fragile]{Скалярный запрос}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
 |\mk{f15c1}|public sealed class OrderCounter(NpgsqlDataSource dataSource)
@@ -350,7 +379,7 @@ or 'Timeout' (currently 3 seconds) in your connection string.
   \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
     \node at ([xshift=10.3cm]f15c1) {источник --- singleton};
     \node at ([xshift=10.3cm]f15c2) {открыть перед запросом};
-    \node[text=accent] at ([xshift=10.3cm]f15c3) {параметр, не склейка};
+    \node[text=accent] at ([xshift=10.3cm]f15c3) {параметр, не конкатенация};
     \node at ([xshift=10.3cm]f15c4) {одно значение};
   \end{tikzpicture}
 
@@ -374,32 +403,30 @@ or 'Timeout' (currently 3 seconds) in your connection string.
   \end{tabular}}
 
   \slidegap
-  \aside{\texttt{update} по идентификатору затронул \lo{ноль} строк --- это «не
-    найдено». Синхронных версий в сервисе нет ни одной.}
+  \aside{\texttt{update} по идентификатору затронул \lo{ноль} строк --- запись не найдена. Синхронные версии методов в сервисе не используются.}
 \end{frame}
 
 % 17
-\begin{frame}{Число поездок}
+\begin{frame}{Число обращений к базе}
   \slidetop
-  \claim{Число поездок к базе важнее размера каждой.}
+  \claim{Число обращений к базе важнее объёма каждого.}
 
   \versus{Один запрос}{%
     \begin{cbul}{accent}
       \item заказы --- одним запросом
       \item позиции --- соединением
-      \item \hi{2} поездки
+      \item \hi{2} обращения
     \end{cbul}}{Запрос в цикле}{%
     \begin{cbul}{alt}
       \item сто заказов
       \item для каждого --- запрос за позициями
-      \item \lo{101} поездка
+      \item \lo{101} обращение
     \end{cbul}}
 
   \slidegap
   \hrulethin{0.42}
   \rulegap
-  \aside{Проблема N + 1 живёт в любом коде, который запрашивает в цикле, а не
-    только в ORM.}
+  \aside{Проблема N + 1 возникает в любом коде, выполняющем запрос в цикле, а не только в ORM.}
 \end{frame}
 
 % 18
@@ -430,34 +457,13 @@ public sealed record OrderRow(int Id, decimal Total, DateTime? ShippedAt);
     \node at ([xshift=9.6cm]f18r5) {проверка \texttt{null}};
   \end{tikzpicture}
 
-  \aside{Тип не совпал --- исключение при чтении: компилятор схему
-    \lo{не видит}.}
+  \aside{Несовпадение типа --- исключение при чтении: схема компилятору \lo{недоступна}.}
 \end{frame}
 
 % 19
-\begin{frame}[fragile]{Поток строк}
-  \slidetop
-  \claim{Не список и не массив: в памяти --- \hi{одна} строка.}
-
-\begin{lstlisting}[style=term,basicstyle=\termsm]
-$ dotnet run -- read
-OrderRow { Id = 1, Total = 300.00, ShippedAt = 11/10/2026 9:30:00 AM }
-OrderRow { Id = 2, Total = 120.00, ShippedAt =  }
-\end{lstlisting}
-
-  \slidegap
-  \begin{cbul}{accent}
-    \item тот же контракт, что перечислитель: курсор перед первой строкой
-    \item каждое \texttt{ReadAsync} --- ожидание сети, поток не занят
-    \item от базы до HTTP-ответа --- без единого списка в памяти
-    \item соединение открыто, пока последовательность \hi{перебирают}
-  \end{cbul}
-\end{frame}
-
-% 20
 \begin{frame}[fragile]{Транзакция: вставка}
   \slidetop
-  \claim{Создать заказ и уменьшить остаток: вторая упала --- первой \lo{нет}.}
+  \claim{Заказ и остаток: при сбое второй команды первая \lo{отменяется}.}
 
 \begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
 await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -479,11 +485,10 @@ insert.Parameters.AddWithValue("q", quantity);
   \end{tikzpicture}
 
   \slidegap
-  \aside{\texttt{returning} --- диалект PostgreSQL: вставка и идентификатор одной
-    поездкой.}
+  \aside{\texttt{returning} --- диалект PostgreSQL: вставка и идентификатор одним обращением.}
 \end{frame}
 
-% 21
+% 20
 \begin{frame}[fragile]{Транзакция: условие и фиксация}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
@@ -512,17 +517,16 @@ InsufficientStockException: Insufficient stock for product 1
 orders: 4, stock: 0
 \end{lstlisting}
 
-  \aside{Явного отката \lo{нет}: вышли без фиксации --- драйвер откатил сам.}
+  \aside{Явного отката \lo{нет}: при выходе без фиксации драйвер откатывает транзакцию.}
+\end{frame}
+
+% 21
+\begin{frame}[plain]
+  \vote{Текст SQL получен конкатенацией со значением из строки запроса. В чём ошибка?}
 \end{frame}
 
 % 22
-\begin{frame}[plain]
-  \vote{Запрос собран плюсом: текст SQL и значение из строки запроса. Что не
-    так?}
-\end{frame}
-
-% 23
-\begin{frame}[fragile]{Инъекция}
+\begin{frame}[fragile]{SQL-инъекция}
   \slidetop
   \claim{Данные попали в \lo{текст программы}.}
 
@@ -540,12 +544,12 @@ PostgresException: 42P01: relation "orders" does not exist
 
   \rulegap
   \begin{cbul}{alt}
-    \item \texttt{or 1=1} --- все заказы всех клиентов: тихая выгрузка
-    \item \texttt{drop table} --- второй запрос: таблицы \lo{нет}
+    \item \texttt{or 1=1} --- все заказы всех клиентов: незаметная выгрузка
+    \item \texttt{drop table} --- вторая команда: таблица \lo{удалена}
   \end{cbul}
 \end{frame}
 
-% 24
+% 23
 \begin{frame}[fragile]{Параметр}
   \slidetop
   \claim{Значение уходит \hi{отдельно} от текста.}
@@ -565,49 +569,42 @@ param [1; drop table orders; --] -> 0
 
   \begin{cbul}{accent}
     \item база не разбирает значение как SQL: оно \hi{не в SQL}
-    \item экранирование руками --- гонка с теми, кто ищет обходы
-    \item один текст --- один план на все значения: ещё и быстрее
+    \item ручное экранирование гарантии не даёт: обходы находят регулярно
+    \item один текст --- один план для всех значений: выигрыш и в скорости
   \end{cbul}
 \end{frame}
 
-% 25
+% 24
 \begin{frame}[plain]
-  \keyline{Соединение: взять поздно, вернуть рано.\\
-    Читатель --- поток. Транзакция откатывается сама.\\
-    Данные не должны становиться программой.}
+  \keyline{Соединение открывают поздно и возвращают рано.\\ Читатель --- поток строк; без фиксации --- откат.\\ Значения --- параметрами, а не текстом запроса.}
 \end{frame}
 
 % ============================================ 3. EF CORE: MODEL AND CONTEXT ==
 \section{3. EF Core: модель и контекст}
 
-% 26
+% 25
 \begin{frame}[plain]
-  \sectionopener{3}{EF Core: модель и контекст}{Генератор кода, который вы
-    \hi{обязаны проверять}.}
+  \sectionopener{3}{EF Core: модель и контекст}{Генератор SQL, результат которого \hi{необходимо проверять}.}
 \end{frame}
 
-% 27
-\begin{frame}{Три боли}
+% 26
+\begin{frame}{Три недостатка ручного кода}
   \slidetop
   {\renewcommand{\arraystretch}{1.7}
   \begin{tabular}{@{}L{3.8cm}L{9.0cm}@{}}
-    \lo{\textbf{маппинг руками}}  & десять строк механики на строку смысла;
-      ошибка --- при чтении \\
-    \lo{\textbf{дублирование}}    & тот же запрос в пяти местах; строку SQL
-      дополняют только склейкой \\
-    \lo{\textbf{схема и типы}}    & колонку переименовали --- компилятор
-      \lo{не заметил} \\
+    \lo{\textbf{ручной маппинг}} & десять служебных строк на одну содержательную; ошибка --- при чтении \\
+    \lo{\textbf{дублирование}}    & тот же запрос в пяти местах; условие к строке SQL добавляют только конкатенацией \\
+    \lo{\textbf{схема и типы}}    & переименование колонки компилятор \lo{не обнаруживает} \\
   \end{tabular}}
 
   \slidegap
   \hrulethin{0.42}
   \rulegap
-  \aside{В списке нет «SQL сложный». 20 таблиц $\times$ 10 запросов $\times$ 10
-    строк --- две тысячи строк без единого бизнес-решения. Для пяти запросов ORM
+  \aside{Сложность SQL в список не входит. 20 таблиц $\times$ 10 запросов $\times$ 10 строк --- две тысячи строк без бизнес-логики. Для пяти запросов ORM
     \hi{не нужна}.}
 \end{frame}
 
-% 28
+% 27
 \begin{frame}[fragile]{Из LINQ в SQL}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codesm,escapechar=`]
@@ -635,12 +632,11 @@ LIMIT 10
 \end{lstlisting}
 
   \rulegap
-  \aside{\texttt{customerId} стал \hi{параметром}: провайдер не вклеивает
-    значения. Инъекция невозможна по построению.}
+  \aside{\texttt{customerId} стал \hi{параметром}: провайдер не подставляет значения в текст. Инъекция исключена по построению.}
 \end{frame}
 
-% 29
-\begin{frame}{Механизм}
+% 28
+\begin{frame}{Механизм трансляции}
   \slidetop
   \begin{center}
     \begin{tikzpicture}
@@ -658,9 +654,9 @@ LIMIT 10
       \draw[rawbrace] ([yshift=-0.25cm]m4.south west) -- ([yshift=-0.25cm]m1.south west);
       \draw[rawbrace] ([yshift=-0.25cm]m7.south east) -- ([yshift=-0.25cm]m5.south west);
       \node[font=\scriptsize,text=muted] at ([yshift=-0.75cm]$(m1.south west)!0.5!(m4.south west)$)
-        {пишет ORM};
+        {генерирует ORM};
       \node[font=\scriptsize,text=accent] at ([yshift=-0.75cm]$(m5.south west)!0.5!(m7.south east)$)
-        {сегодня --- руками};
+        {сегодня --- вручную};
     \end{tikzpicture}
   \end{center}
 
@@ -668,12 +664,12 @@ LIMIT 10
   \begin{cbul}{accent}
     \item ORM --- генератор SQL и генератор маппинга \hi{поверх драйвера}
     \item перевод кэшируется: микросекунды против миллисекунд сети
-    \item цена: абстракция \lo{протекает}, когда вы перестали смотреть на SQL
+    \item цена: абстракция \lo{протекает}, если не проверять полученный SQL
   \end{cbul}
 \end{frame}
 
-% 30
-\begin{frame}{Что берёт и что требует}
+% 29
+\begin{frame}{Что ORM берёт на себя и чего требует}
   \slidetop
   \versus{Берёт на себя}{%
     \begin{cbul}{accent}
@@ -683,17 +679,17 @@ LIMIT 10
       \item миграции схемы
     \end{cbul}}{Требует взамен}{%
     \begin{cbul}{alt}
-      \item понимать SQL, который получился
+      \item понимать сгенерированный SQL
       \item не считать базу деталью реализации
     \end{cbul}}
 
   \slidegap
   \hrulethin{0.42}
   \rulegap
-  {\large ORM пишет SQL \hi{за вас}, но не \lo{вместо вас}.}
+  {\large ORM генерирует SQL; ответственность за него остаётся \hi{на разработчике}.}
 \end{frame}
 
-% 31
+% 30
 \begin{frame}[fragile]{Сущность без атрибутов}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
@@ -723,10 +719,10 @@ public sealed class Order
   \end{tikzpicture}
 
   \rulegap
-  \aside{Ни одного слова про базу: домен \hi{не ссылается} на пакет ORM.}
+  \aside{Сведений о базе в классе нет: домен \hi{не ссылается} на пакет ORM.}
 \end{frame}
 
-% 32
+% 31
 \begin{frame}[fragile]{Конфигурация --- отдельный класс}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
@@ -759,7 +755,7 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
   \end{tikzpicture}
 \end{frame}
 
-% 33
+% 32
 \begin{frame}{Соглашения}
   \slidetop
   \versus{Задаём явно}{%
@@ -769,7 +765,7 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
       \item обязательность
       \item точность суммы
       \item длина строки, индекс
-    \end{cbul}}{Соглашение сделает молча}{%
+    \end{cbul}}{Соглашение задаст неявно}{%
     \begin{cbul}{alt}
       \item \texttt{Id} --- ключ
       \item \texttt{OrderId} --- внешний ключ
@@ -781,11 +777,10 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
   \slidegap
   \hrulethin{0.42}
   \rulegap
-  \aside{Соглашения удобны и опасны тем же: они \lo{невидимы}. Конфигурация
-    читается как описание таблицы.}
+  \aside{Соглашения \lo{неявны}: в этом и удобство, и риск. Явная конфигурация читается как описание таблицы.}
 \end{frame}
 
-% 34
+% 33
 \begin{frame}[fragile]{Конвертер}
   \slidetop
   \claim{Свойство --- \hi{доменный тип}, колонка --- примитив.}
@@ -813,7 +808,7 @@ WHERE o.customer_email = @email
     на домен» --- по доменному типу не переводится.}
 \end{frame}
 
-% 35
+% 34
 \begin{frame}[fragile]{Контекст целиком}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
@@ -834,10 +829,10 @@ public sealed class OrdersDbContext(DbContextOptions<OrdersDbContext> options)
 \end{lstlisting}
   \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
     \node at ([xshift=10.6cm]f35x1) {набор на таблицу};
-    \node[text=accent] at ([xshift=10.6cm]f35x2) {все конфигурации разом};
+    \node[text=accent] at ([xshift=10.6cm]f35x2) {все конфигурации сборки};
     \node at ([xshift=10.6cm]f35x3) {scoped};
     \node at ([xshift=10.6cm]f35x4) {строка из конфигурации};
-    \node at ([xshift=10.6cm]f35x5) {змеиный регистр};
+    \node at ([xshift=10.6cm]f35x5) {имена в snake\_case};
   \end{tikzpicture}
 
   \slidegap
@@ -845,13 +840,12 @@ public sealed class OrdersDbContext(DbContextOptions<OrdersDbContext> options)
     транзакцией, \hi{одним вызовом}.}
 \end{frame}
 
-% 36
+% 35
 \begin{frame}{Время жизни}
   \slidetop
   {\renewcommand{\arraystretch}{1.6}
   \begin{tabular}{@{}L{3.2cm}L{9.6cm}@{}}
-    \lo{\textbf{singleton}} & одно соединение на всех; отслеживаемые объекты
-      копятся вечно; не потокобезопасен \\
+    \lo{\textbf{singleton}} & одно соединение на все запросы; отслеживаемые объекты накапливаются; не потокобезопасен \\
     \lo{\textbf{transient}} & два хранилища в запросе --- два контекста --- две
       транзакции \\
     \hi{\textbf{scoped}}    & один на запрос: одна единица работы, все хранилища
@@ -859,11 +853,10 @@ public sealed class OrdersDbContext(DbContextOptions<OrdersDbContext> options)
   \end{tabular}}
 
   \slidegap
-  \aside{Контекст не дорогой: дорогая модель, и она строится один раз. Где
-    запроса нет --- область на итерацию или фабрика контекстов.}
+  \aside{Создание контекста дёшево: дорого построение модели, и оно выполняется один раз. Вне HTTP-запроса --- область на итерацию или фабрика контекстов.}
 \end{frame}
 
-% 37
+% 36
 \begin{frame}[fragile]{Раскладка проекта}
   \vspace{0.3em}
 \begin{lstlisting}[style=plain,basicstyle=\codexs,escapechar=|]
@@ -885,7 +878,7 @@ OrdersService.Data/
   \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
     \node at ([xshift=7.6cm]f37r1) {контекст в корне};
     \node at ([xshift=7.6cm]f37r2) {по файлу на сущность};
-    \node[text=accent] at ([xshift=7.6cm]f37r3) {генерирует инструмент; коммитятся};
+    \node[text=accent] at ([xshift=7.6cm]f37r3) {генерируются; хранятся в репозитории};
     \node at ([xshift=7.6cm]f37r4) {интерфейс может жить в домене};
     \node at ([xshift=7.6cm]f37r5) {регистрация одной строкой};
   \end{tikzpicture}
@@ -895,29 +888,27 @@ OrdersService.Data/
     домен не ссылается ни на что.}
 \end{frame}
 
-% 38
+% 37
 \begin{frame}[plain]
-  \keyline{Сущность --- обычный класс без атрибутов;\\ всё про базу --- в классе
-    конфигурации.\\ Контекст --- scoped, один на запрос, и ничего больше.}
+  \keyline{Сущность --- класс без атрибутов;\\ отображение на базу --- в классе конфигурации.\\ Контекст --- scoped: один на запрос.}
 \end{frame}
 
 % ========================================================= 4. MIGRATIONS ==
 \section{4. Миграции}
 
-% 39
+% 38
 \begin{frame}[plain]
-  \sectionopener{4}{Миграции}{Схема как код: изменение базы живёт \hi{рядом} с
-    изменением модели.}
+  \sectionopener{4}{Миграции}{Схема как код: изменение базы \hi{версионируется} вместе с моделью.}
 \end{frame}
 
-% 40
+% 39
 \begin{frame}{Как устроены миграции}
   \slidetop
   \begin{center}
     \begin{tikzpicture}[font=\footnotesize,
       tb/.style={box,minimum width=2.9cm,minimum height=1.1cm}]
       \node[tb] (m1) at (0,0)    {\textbf{модель}\\сущности и конфигурации};
-      \node[tb] (m2) at (0,-1.6) {\textbf{снимок}\\модель в прошлый раз};
+      \node[tb] (m2) at (0,-1.6) {\textbf{снимок}\\предыдущая модель};
       \node[tb,draw=accent,line width=1.0pt] (m3) at (4.9,-0.8)
         {\textbf{класс миграции}\\\texttt{Up} и \texttt{Down}};
       \node[tb] (m4) at (9.8,-0.8) {\textbf{таблица истории}\\что уже применено};
@@ -930,13 +921,13 @@ OrdersService.Data/
 
   \slidegap
   \begin{cbul}{accent}
-    \item класс и снимок коммитятся \hi{вместе} с изменением сущности
+    \item класс и снимок фиксируют в репозитории \hi{вместе} с изменением сущности
     \item применить --- выполнить все, которых нет в таблице истории, по порядку
-    \item снимок руками не редактируют: конфликт --- пересоздать миграцию
+    \item снимок вручную не редактируют: при конфликте миграцию создают заново
   \end{cbul}
 \end{frame}
 
-% 41
+% 40
 \begin{frame}[fragile]{Рабочий цикл}
   \slidetop
 \begin{lstlisting}[style=term,basicstyle=\termsm]
@@ -957,12 +948,11 @@ migrationBuilder.CreateIndex(
 \end{lstlisting}
 
   \rulegap
-  \aside{Изменили модель --- добавили --- \hi{прочитали} --- применили. Имя ---
-    описание изменения. Применённую миграцию \lo{не редактируют}.}
+  \aside{Порядок: изменить модель, создать миграцию, \hi{прочитать} её, применить. Имя описывает изменение. Применённую миграцию \lo{не редактируют}.}
 \end{frame}
 
-% 42
-\begin{frame}[fragile]{Что здесь не так?}
+% 41
+\begin{frame}[fragile]{Найдите ошибки}
   \slidetop
 \begin{lstlisting}[style=csharp,basicstyle=\codesm]
 public partial class AddOrderArchive : Migration
@@ -982,7 +972,7 @@ public partial class AddOrderArchive : Migration
 \end{lstlisting}
 \end{frame}
 
-% 43
+% 42
 \begin{frame}[fragile]{Три ошибки}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codexs]
@@ -1002,21 +992,20 @@ Npgsql.PostgresException (0x80004005): 25001: CREATE INDEX CONCURRENTLY cannot r
   \rulegap
   {\renewcommand{\arraystretch}{1.3}
   \begin{tabular}{@{}L{3.2cm}L{9.6cm}@{}}
-    \lo{\textbf{тип строкой}} & \texttt{jsonb} --- тип одной базы: миграция
+    \lo{\textbf{тип задан строкой}} & \texttt{jsonb} --- тип одной базы: миграция
       привязана к провайдеру \\
     \lo{\textbf{сырой SQL}}   & диалект; колонка не попадёт в снимок --- модель
       разойдётся со схемой \\
-    \lo{\textbf{транзакция}}  & миграция идёт в транзакции --- падает и на
-      PostgreSQL \\
+    \lo{\textbf{транзакция}}  & миграция выполняется в транзакции --- ошибка и на PostgreSQL \\
   \end{tabular}}
 \end{frame}
 
-% 44
+% 43
 \begin{frame}[plain]
-  \vote{При старте приложение само применяет миграции. Что не так?}
+  \vote{Приложение применяет миграции при запуске. В чём проблема?}
 \end{frame}
 
-% 45
+% 44
 \begin{frame}{Кто применяет миграции}
   \slidetop
   \versus{Шаг поставки}{%
@@ -1025,10 +1014,10 @@ Npgsql.PostgresException (0x80004005): 25001: CREATE INDEX CONCURRENTLY cannot r
       \item из конвейера сборки
       \item SQL-скрипт или исполняемый файл
       \item роль с правом менять схему
-    \end{cbul}}{Приложение на старте}{%
+    \end{cbul}}{Приложение при запуске}{%
     \begin{cbul}{alt}
       \item два экземпляра --- две попытки
-      \item вторая падает или удваивает данные
+      \item вторая завершается ошибкой или дублирует данные
       \item приложению нужны права на схему
       \item ошибка в коде --- ошибка в схеме
     \end{cbul}}
@@ -1036,43 +1025,37 @@ Npgsql.PostgresException (0x80004005): 25001: CREATE INDEX CONCURRENTLY cannot r
   \slidegap
   \hrulethin{0.42}
   \rulegap
-  \aside{Приложение стартует уже на новой схеме, с ролью, которая умеет
-    \hi{только данные}.}
+  \aside{Приложение запускается на обновлённой схеме, с ролью, имеющей права \hi{только на данные}.}
 \end{frame}
 
-% 46
+% 45
 \begin{frame}[plain]
-  \keyline{Миграция выводится из модели и не знает провайдера.\\ Применяется
-    отдельным шагом до выкладки, а не на старте.}
+  \keyline{Миграция выводится из модели, без диалекта базы.\\ Применяется отдельным шагом до выкладки.}
 \end{frame}
 
 % ====================================== 5. QUERIES, RULES, ALTERNATIVES ==
-\section{5. Запросы, грабли и альтернативы}
+\section{5. Запросы, типичные ошибки и альтернативы}
 
-% 47
+% 46
 \begin{frame}[plain]
-  \sectionopener{5}{Запросы, грабли и альтернативы}{Чтение --- девяносто
-    процентов работы с базой и \hi{сто} процентов сюрпризов.}
+  \sectionopener{5}{Запросы, типичные ошибки и альтернативы}{Чтение --- основная нагрузка на базу и основной \hi{источник ошибок}.}
 \end{frame}
 
-% 48
+% 47
 \begin{frame}{Три способа загрузить связи}
   \slidetop
   {\renewcommand{\arraystretch}{1.6}
   \begin{tabular}{@{}L{2.6cm}L{4.4cm}L{5.8cm}@{}}
-    \hi{\textbf{eager}}  & вместе, одним запросом   & \texttt{Include} --- вы знаете
-      заранее, что нужно \\
-    \textbf{explicit}    & потом, отдельным вызовом & нужно ли --- решается по ходу \\
-    \lo{\textbf{lazy}}   & сама, при обращении      & свойство идёт в базу:
-      \lo{N+1} \\
+    \hi{\textbf{eager}}  & вместе, одним запросом   & \texttt{Include} --- состав данных известен заранее \\
+    \textbf{explicit}    & потом, отдельным вызовом & необходимость определяется при выполнении \\
+    \lo{\textbf{lazy}}   & неявно, при обращении    & обращение к свойству --- запрос: \lo{N+1} \\
   \end{tabular}}
 
   \slidegap
-  \aside{\texttt{Include} умеет вложенность и фильтр: условие уходит в
-    соединение, а не в память.}
+  \aside{\texttt{Include} поддерживает вложенность и фильтр: условие выполняется в соединении, а не в памяти.}
 \end{frame}
 
-% 49
+% 48
 \begin{frame}[fragile]{N+1}
   \slidetop
   \claim{Обращение к свойству выглядит как \lo{чтение поля}.}
@@ -1097,11 +1080,10 @@ foreach (var order in orders)
   \end{tabular}}
 
   \rulegap
-  \aside{На дашборде --- гребёнка одинаковых отрезков. Ленивую загрузку в сервисе
-    \lo{не включать}.}
+  \aside{На дашборде --- серия одинаковых отрезков. Ленивую загрузку в сервисе \lo{не включают}.}
 \end{frame}
 
-% 50
+% 49
 \begin{frame}[fragile]{Проекция вместо сущности}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
@@ -1128,12 +1110,11 @@ var summaries = orders
   \end{tikzpicture}
 
   \slidegap
-  \aside{Читаете, чтобы показать, --- \hi{проецируйте}. Сущность целиком --- только
-    чтобы её менять.}
+  \aside{Для чтения --- \hi{проекция}. Сущность целиком загружают только для изменения.}
 \end{frame}
 
-% 51
-\begin{frame}[fragile]{Два SQL}
+% 50
+\begin{frame}[fragile]{Сгенерированный SQL: было и стало}
   \slidetop
   \eyebrow{было}
 \begin{lstlisting}[style=term,basicstyle=\termsm]
@@ -1156,13 +1137,13 @@ WHERE o.customer_email = @email
 \end{lstlisting}
 
   \rulegap
-  \aside{Разница в SQL --- и есть разница в \hi{нагрузке на базу}.}
+  \aside{Разница в SQL --- это разница в \hi{нагрузке на базу}.}
 \end{frame}
 
-% 52
+% 51
 \begin{frame}{Три способа увидеть SQL}
   \slidetop
-  \claim{Написали запрос --- посмотрели SQL --- \hi{сравнили} с ожиданием.}
+  \claim{Запрос написан --- SQL получен --- \hi{сверен} с ожидаемым.}
 
   {\renewcommand{\arraystretch}{1.6}
   \begin{tabular}{@{}L{3.6cm}L{9.2cm}@{}}
@@ -1176,19 +1157,18 @@ WHERE o.customer_email = @email
 
   \slidegap
   \aside{Значения параметров в логе --- только в разработке: это персональные
-    данные. SQL верный, а запрос медленный --- это \lo{план}, а не ORM.}
+    данные. При верном SQL медленный запрос --- вопрос \lo{плана выполнения}, а не ORM.}
 \end{frame}
 
-% 53
+% 52
 \begin{frame}{Отслеживание изменений}
   \slidetop
-  \claim{Состояние живёт \lo{между строчками} вашего кода.}
+  \claim{Состояние хранится \lo{неявно}, между вызовами кода.}
 
   \begin{cbul}{alt}
-    \item метод изменил заказ и не сохранил --- сохранил другой метод, вместе со
-      своим
-    \item объект отдали наружу --- чужое изменение «на всякий случай» сохранилось
-    \item загрузили без отслеживания, изменили --- не сохранилось
+    \item метод изменил заказ и не сохранил --- изменение сохранит другой метод вместе со своим
+    \item объект передан наружу --- постороннее изменение сохранено вместе с остальными
+    \item загружено без отслеживания, изменено --- не сохранено
   \end{cbul}
 
   \slidegap
@@ -1201,7 +1181,7 @@ WHERE o.customer_email = @email
     \texttt{with} создаёт новый объект, отслеживатель следит за старым.}
 \end{frame}
 
-% 54
+% 53
 \begin{frame}[fragile]{Массовые операции}
   \vspace{0.3em}
 \begin{lstlisting}[style=csharp,basicstyle=\codexxs,escapechar=|]
@@ -1231,18 +1211,18 @@ foreach (var order in stale) order.Cancel();
       WHERE o.status = 'New' AND o.created_at < @cutoff
 \end{lstlisting}
 
-  \aside{Команда идёт \lo{мимо отслеживателя}: не смешивайте в одном контексте.}
+  \aside{Команда выполняется \lo{в обход отслеживания}: не совмещайте в одном контексте.}
 \end{frame}
 
-% 55
+% 54
 \begin{frame}[plain]
   \statement{ORM превращает объекты в \lo{мешки данных}, а поведение уезжает в
     сервисы.\par\rulegap
     {\normalsize\color{muted}Егор Бугаенко, «ORM Is an Offensive Anti-Pattern»}}
 \end{frame}
 
-% 56
-\begin{frame}{Что с этим делать}
+% 55
+\begin{frame}{Практические выводы}
   \slidetop
   \versus{Чтение}{%
     \begin{cbul}{accent}
@@ -1266,7 +1246,7 @@ foreach (var order in stale) order.Cancel();
     --- границы транзакции.}
 \end{frame}
 
-% 57
+% 56
 \begin{frame}{Альтернативы}
   \slidetop
   {\renewcommand{\arraystretch}{1.5}
@@ -1276,8 +1256,7 @@ foreach (var order in stale) order.Cancel();
       простые \\
     \textbf{Dapper}       & вы пишете SQL, он делает маппинг  & отчёты, аналитика,
       оконные функции \\
-    \textbf{linq2db}      & тот же LINQ, ближе к SQL, без отслеживания & команда живёт
-      в SQL и не хочет магии \\
+    \textbf{linq2db}      & тот же LINQ, ближе к SQL, без отслеживания & команда работает на SQL и ценит явность \\
   \end{tabular}}
 
   \slidegap
@@ -1285,11 +1264,9 @@ foreach (var order in stale) order.Cancel();
     Все работают через \hi{один драйвер}.}
 \end{frame}
 
-% 58
+% 57
 \begin{frame}[plain]
-  \keyline{Читаете --- проецируйте; меняете --- сохраняйте рядом.\\
-    Смотрите SQL после каждого нового запроса.\\
-    ORM --- генератор, а не архитектура.}
+  \keyline{Чтение --- проекцией; изменение сохраняют рядом.\\ SQL проверяют после каждого нового запроса.\\ ORM --- генератор, а не архитектура.}
 \end{frame}
 
 \end{document}
