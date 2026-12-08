@@ -35,7 +35,7 @@
 | L10 | [Л10. DI, конфигурация и исходящие вызовы](L10-di-and-configuration/L10-di-and-configuration.md) | 4 | 55 | 9 | 8 179 | [тезисы](L10-di-and-configuration/README.md) · [слайды](L10-di-and-configuration/slides/L10-di-and-configuration-slides.tex) · [лабораторная](L10-di-and-configuration/lab/LAB10-task.md) |
 | L11 | [Л11. Безопасность: аутентификация и авторизация](L11-security/L11-security.md) | 5 | 58 | 4 | 8 505 | [тезисы](L11-security/README.md) · [слайды](L11-security/slides/L11-security-slides.tex) · [лабораторная](L11-security/lab/LAB11-task.md) |
 | L12 | [Л12. Кэширование, логирование и наблюдаемость](L12-caching-and-observability/L12-caching-and-observability.md) | 4 | 52 | 4 | 9 099 | [тезисы](L12-caching-and-observability/README.md) · [слайды](L12-caching-and-observability/slides/L12-caching-and-observability-slides.tex) · [лабораторная](L12-caching-and-observability/lab/LAB12-task.md) |
-| L13 | [Л13. Данные: базы, ADO.NET и EF Core](L13-data-access/L13-data-access.md) | 5 | 57 | 11 | 8 884 | [тезисы](L13-data-access/README.md) · [слайды](L13-data-access/slides/L13-data-access-slides.tex) · [лабораторная](L13-data-access/lab/LAB13-task.md) |
+| L13 | [Л13. Данные: базы, ADO.NET и EF Core](L13-data-access/L13-data-access.md) | 5 | 57 | 11 | 9 213 | [тезисы](L13-data-access/README.md) · [слайды](L13-data-access/slides/L13-data-access-slides.tex) · [лабораторная](L13-data-access/lab/LAB13-task.md) |
 | L14 | [Л14. Тестирование и качество](L14-testing/L14-testing.md) | 8 | 60 | 6 | 8 395 | [тезисы](L14-testing/README.md) · [слайды](L14-testing/slides/L14-testing-slides.tex) · [лабораторная](L14-testing/lab/LAB14-task.md) |
 
 Кадров в колоде столько же, сколько пометок `[СЛАЙД n — …]` в сценарии. Листинги — блоки кода в сценарии; на
