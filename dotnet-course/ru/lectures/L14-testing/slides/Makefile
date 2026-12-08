@@ -1,7 +1,7 @@
-# Slides for Л15. The theme is shared by the whole course and lives in
+# Slides for Л14. The theme is shared by the whole course and lives in
 # dotnet-course/theme/.
 
-DECK  := L15-testing-slides
+DECK  := L14-testing-slides
 THEME := ../../../../theme
 
 PDF  := $(DECK).pdf

@@ -1,7 +1,7 @@
-# Лабораторная 15. Тесты сервиса: unit, integration и analyzers
+# Лабораторная 14. Тесты сервиса: unit, integration и analyzers
 
-**К лекции:** [Л15. Тестирование и качество](../L15-testing.md)
-**Условие:** всё из терминала. Нужно решение из четырнадцатой лабораторной: `Shop.Domain`, `Shop.Data`
+**К лекции:** [Л14. Тестирование и качество](../L14-testing.md)
+**Условие:** всё из терминала. Нужно решение из тринадцатой лабораторной: `Shop.Domain`, `Shop.Data`
 (`ShopDbContext` и migrations), `Shop.Api` (`EfOrderStore`, `CreateOrderDtoValidator`, policy `Admin`,
 `OrderOwnerHandler`); connection names `shopdb` и `cache` — как в AppHost. Docker запущен. Запросы
 здесь шлёт не `curl`, а test; сервис и AppHost запускать не нужно.
