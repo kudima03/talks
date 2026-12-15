@@ -1,8 +1,8 @@
 # Л14. Тестирование и качество — house rules
 
 Course-wide rules live in [`../../../CLAUDE.md`](../../../CLAUDE.md); read that first. This file
-carries only what is specific to Л14, the last lecture of the course. It was Л15 until the two data
-lectures were merged into one Л13; files, cues and references were renumbered then, nothing else.
+carries only what is specific to Л14. It was Л15 until the two data lectures were merged into one
+Л13; files, cues and references were renumbered then, nothing else.
 
 | File | What it is |
 |---|---|
@@ -15,18 +15,20 @@ Adding, cutting or reordering a frame means renumbering the cues and the README 
 
 ## Shape
 
-- **60 frames** (the brief's ceiling — do not add without cutting): §1 2–10, §2 11–13, §3 14–28,
-  §4 29–41, §5 42–45, §6 46–51, §7 52–55, §8 56–60. Timings 10/5/20/20/5/10/5/5 = 80.
+- **58 frames** (the brief's ceiling is 60): §1 2–10, §2 11–13, §3 14–28, §4 29–41, §5 42–45,
+  §6 46–51, §7 52–55, §8 56–58. Timings 10/5/20/20/5/10/5/5 = 80.
 - **Eight `\vote` frames**: 3, 8, 18, 20, 31, 39, 44, 47 — every `[ВОПРОС В ЗАЛ]` in the script.
 - **Keylines** close §1 (10), §3 (28), §4 (41), §8 (58). §2, §5, §7 end on content; their «мысль
   раздела» paragraphs stay as voice. **Statements**: 25 («Не управлять порядком тестов. Никогда.»)
   and 51 («В третьей лекции вы угадывали. Теперь вы мерите.», which closes §6 instead of a keyline).
-- **Ending follows the script's farewell**: keyline 58, then 59 «Четырнадцать лекций» (course recap), then
-  60 — the deck's one `\shout`, «Продолжайте вскрывать». No contact frame, no speaker notes, no lab
-  mentions on slides (as in Л9). The lab announcement is the script's last paragraph, voice only.
-- **Script edits besides cues**: the `[ЛАБА — …]` block removed; the §8 «мысль раздела» paragraph
-  moved before the farewell (so 58 precedes 59–60); the stopwatch vote paragraph split in two after
-  the question so that frame 48 shows under the answer. No wording changed.
+- **Ending is the same as every other lecture's**: the deck ends on keyline 58; the script follows it
+  with a «Сегодня мы…» recap and the lab announcement, both voice only. The lecture is not presented
+  as the course's last: no farewell, no course recap, no `\shout`, no «последняя лекция» in the
+  script, theses or deck. No contact frame, no speaker notes, no lab mentions on slides (as in Л9).
+- **Script edits besides cues**: the `[ЛАБА — …]` block removed; the farewell (old frames 59–60)
+  replaced by the «Сегодня мы…» recap; «последняя лекция» wording removed from the goal, §1 and §8;
+  the stopwatch vote paragraph split in two after the question so that frame 48 shows under the
+  answer. No other wording changed.
 - Frame 16 (argument order) precedes 17 (`Theory`) because the script says it in that order.
 - Frame 50 is a `tabular` of real BenchmarkDotNet numbers, not a `term` listing: the raw table is
   135 columns wide. Columns kept: Mean, Error, Ratio, Gen0, Allocated; StdDev, Median, RatioSD and
