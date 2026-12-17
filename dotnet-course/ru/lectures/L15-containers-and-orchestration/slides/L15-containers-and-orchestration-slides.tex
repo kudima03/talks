@@ -1,0 +1,1100 @@
+% Л15 -- Контейнер и оркестратор: от образа до выкладки. Slides.
+%
+% Companion to the spoken script in ../L15-containers-and-orchestration.md,
+% which is the source of truth: the slides carry diagrams, code, real terminal
+% output and short marks, and the delivery lives in the script only -- this
+% deck carries no speaker notes. Slide text is in Russian because that is the
+% content; everything else in this file is English.
+%
+% Build:  make          (latexmk -pdf; engine: pdflatex)
+%
+% Images were built from a scratch `dotnet new web -n HelloWorld` targeting
+% net10.0 (Docker 29.10, base images 10.0.16); terminal output on the slides is
+% captured from runs of those images. No Kubernetes cluster was used: the
+% manifests were generated with kubectl --dry-run=client and validated with
+% kubeconform, and no kubectl output against a cluster is shown. See
+% ../CLAUDE.md for the verification table.
+%
+% House rules: ../CLAUDE.md and ../../../CLAUDE.md. Theme: ../../../../theme/.
+
+\documentclass[aspectratio=169,10pt,t]{beamer}
+
+\usetheme{dotnet}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,fit}
+\usepackage{array}   % ragged-right table columns
+
+% A ragged-right paragraph column: justified cells in narrow columns hyphenate
+% badly, and a split word is the one thing the back row cannot read.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\dotnetlecture{Л15}
+
+\title[Л15. Контейнер и оркестратор]{Контейнер и оркестратор: от образа до
+  выкладки}
+\author{Дмитрий Курочкин}
+\date{}
+
+% Code sizes, one step down from \footnotesize. Smaller than 6.6pt does not
+% carry to the back of the room.
+\newcommand{\codesm}{\ttfamily\fontsize{7.6}{9.0}\selectfont}
+\newcommand{\codexs}{\ttfamily\fontsize{7.0}{8.3}\selectfont}
+\newcommand{\termsm}{\ttfamily\fontsize{6.6}{7.9}\selectfont}
+
+% A mark at the start of a listing line, for labels set beside the listing.
+% Used through the listing's escapechar; the labels are drawn by an overlay
+% picture after the listing, so the build needs two passes (latexmk does that).
+\newcommand{\mk}[1]{\tikz[remember picture,overlay]\coordinate (#1) at (0,0.55ex);}
+
+\tikzset{
+  rawlab/.style={anchor=west,font=\footnotesize,inner sep=0pt},
+  box/.style={draw=hairline,line width=0.8pt,fill=codebg,inner sep=4pt,
+              align=center,minimum height=0.9cm},
+  arr/.style={-{Straight Barb[length=1.6mm]},muted,line width=0.7pt},
+  arra/.style={-{Straight Barb[length=1.8mm]},accent,line width=0.9pt},
+  arrl/.style={-{Straight Barb[length=1.8mm]},alt,line width=0.9pt},
+  pod/.style={circle,minimum size=0.62cm,inner sep=0pt,line width=0.9pt},
+  oldpod/.style={pod,draw=muted,fill=codebg},
+  newpod/.style={pod,draw=accent,fill=accent!25},
+  newwait/.style={pod,draw=accent,dashed,fill=white},
+}
+
+\begin{document}
+\shorthandoff{"}
+
+% ------------------------------------------------------------------ title --
+% 1
+\begin{frame}[plain]
+  \titlepagednc{Лекция 15}{Контейнер и оркестратор: от образа до выкладки}{}{Дмитрий
+    Курочкин}
+\end{frame}
+
+% ========================================================== 1. CONTAINER ==
+\section{1. Контейнер --- это процесс}
+
+% 2
+\begin{frame}[plain]
+  \sectionopener{1}{Контейнер --- это процесс}{Не виртуальная машина; образ
+    --- \hi{не} контейнер.}
+\end{frame}
+
+% 3
+\begin{frame}[plain]
+  \vote{Контейнер --- это маленькая виртуальная машина?}
+\end{frame}
+
+% 4
+\begin{frame}{Контейнер и виртуальная машина}
+  \slidetop
+  \versus{Контейнер}{%
+    \begin{cbul}{accent}
+      \item ядро --- \hi{общее} с хостом
+      \item процесс с ограничениями
+      \item старт --- доли секунды
+      \item образ --- десятки мегабайт
+    \end{cbul}}{Виртуальная машина}{%
+    \begin{cbul}{alt}
+      \item своё ядро и своя ОС
+      \item гипервизор
+      \item старт --- десятки секунд
+      \item образ --- гигабайты
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Контейнерам нужно ядро Linux. На macOS и Windows Docker Desktop
+    поднимает одну виртуальную машину с Linux, и контейнеры живут внутри неё.
+    На сервере этого слоя нет.}
+\end{frame}
+
+% 5
+\begin{frame}{Из чего сделан контейнер: процесс, которому ядро \hi{урезало} мир}
+  \slidetop
+
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize]
+      \node[box,minimum width=12.4cm] (k) at (0,0) {\textbf{ядро Linux} ---
+        одно на машину, общее для всех};
+      \node[box,minimum width=2.3cm] (p1) at (-4.9,1.3) {процесс};
+      \node[box,minimum width=2.3cm] (p2) at (-2.3,1.3) {процесс};
+      \node[box,draw=accent,line width=1.0pt,minimum width=3.0cm] (p3)
+        at (2.6,1.3) {\textbf{ваш процесс}\\сам себе PID 1};
+      \node[draw=accent,dashed,line width=0.8pt,fit=(p3),inner sep=7pt,
+        label={[text=accent,font=\scriptsize]above:контейнер}] {};
+      \draw[arr] (p1) -- (p1 |- k.north);
+      \draw[arr] (p2) -- (p2 |- k.north);
+      \draw[arr] (p3) -- (p3 |- k.north);
+    \end{tikzpicture}
+  \end{center}
+
+  \rulegap
+  \versus{Пространства имён}{%
+    \begin{cbul}{accent}
+      \item что \hi{видит}: процессы, сеть, файлы
+    \end{cbul}}{Контрольные группы}{%
+    \begin{cbul}{alt}
+      \item сколько \lo{возьмёт}: память, процессор
+    \end{cbul}}
+\end{frame}
+
+% 6
+\begin{frame}{Образ и контейнер}
+  \slidetop
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\textwidth}
+      \begin{tikzpicture}[font=\footnotesize,
+        ly/.style={box,minimum width=4.6cm,minimum height=0.72cm}]
+        \node[ly] (os)  at (0,0)    {основа ОС, без ядра};
+        \node[ly] (rt)  at (0,0.82) {рантайм .NET};
+        \node[ly] (app) at (0,1.64) {приложение};
+        \node[ly,fill=white,draw=accent,dashed,minimum height=0.55cm] (rw)
+          at (0,2.42) {слой записи};
+        \node[box,draw=accent,line width=1.0pt,minimum width=4.6cm,
+          minimum height=0.6cm] (pr) at (0,3.15) {\textbf{процесс}};
+        \draw[decorate,decoration={brace,amplitude=4pt,mirror},hairline,
+          line width=0.8pt] ([xshift=6pt]os.south east) --
+          ([xshift=6pt]app.north east)
+          node[midway,right=6pt,align=left,font=\scriptsize]
+          {\hi{образ}:\\только чтение,\\общий};
+        \draw[decorate,decoration={brace,amplitude=4pt},hairline,
+          line width=0.8pt] ([xshift=-6pt]os.south west) --
+          ([xshift=-6pt]pr.north west)
+          node[midway,left=6pt,align=right,font=\scriptsize]
+          {\hi{контейнер}};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \eyebrow{конфигурация образа}\par\vspace{0.6em}
+      \begin{cbul}{accent}
+        \item точка входа
+        \item пользователь
+        \item переменные окружения
+        \item порт
+      \end{cbul}
+    \end{column}
+  \end{columns}
+
+  \slidegap
+  \aside{Образ --- как класс, контейнер --- как объект. Слои адресуются хэшем
+    содержимого: десять контейнеров читают одни и те же. Слой записи
+    \lo{умирает} вместе с контейнером.}
+\end{frame}
+
+% 7
+\begin{frame}{Реестр, тег и отпечаток}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize]
+      \node[box,minimum width=4.4cm] (tag) at (0,0)
+        {\texttt{aspnet:10.0-noble-chiseled}};
+      \node[box,draw=accent,line width=1.0pt,minimum width=4.4cm] (dig)
+        at (6.4,0) {\texttt{sha256:b0d2fb52\ldots}};
+      \draw[arra] (tag) -- (dig);
+      \node[below=0.45em,text=muted,font=\scriptsize] at (tag.south)
+        {тег --- табличка, её перевешивают};
+      \node[below=0.45em,text=muted,font=\scriptsize] at (dig.south)
+        {отпечаток --- само содержимое};
+
+      \node[box,minimum width=2.2cm] (b) at (-1.1,-2.2) {сборка};
+      \node[box,minimum width=2.2cm] (r) at (2.0,-2.2) {реестр};
+      \node[box,minimum width=2.2cm] (t) at (5.4,-1.75) {стенд};
+      \node[box,minimum width=2.2cm,draw=accent,line width=1.0pt] (p)
+        at (5.4,-2.75) {прод};
+      \draw[arr] (b) -- (r);
+      \draw[arr] (r.east) -- (t.west);
+      \draw[arr] (r.east) -- (p.west);
+    \end{tikzpicture}
+  \end{center}
+
+  \rulegap
+  \claim{Собрали \hi{один раз} --- везде едет тот же образ, байт в байт.}
+
+  \aside{Что отличает окружения --- приходит переменными, как в Л10.}
+\end{frame}
+
+% 8
+\begin{frame}[plain]
+  \keyline{Контейнер --- ваш процесс с ограничениями.\\
+    Образ --- неизменяемый слепок, из которого его запускают.}
+\end{frame}
+
+% ============================================================== 2. IMAGE ==
+\section{2. Образ для .NET-сервиса}
+
+% 9
+\begin{frame}[plain]
+  \sectionopener{2}{Образ для .NET-сервиса}{Из проекта или из Dockerfile;
+    маленький, без \hi{root}, без секретов.}
+\end{frame}
+
+% 10
+\begin{frame}{Два способа собрать образ}
+  \slidetop
+  \versus{Из проекта (SDK)}{%
+    \begin{cbul}{accent}
+      \item файла нет
+      \item база --- по версии и модели поставки
+      \item настройки --- свойства \texttt{csproj}
+      \item пользователь и порт выставлены
+      \item Docker для сборки не обязателен
+    \end{cbul}}{Dockerfile}{%
+    \begin{cbul}{alt}
+      \item файл с инструкциями
+      \item любая база и любые шаги
+      \item многоступенчатая сборка
+      \item пользователь и порт --- ваша забота
+      \item нужен движок сборки
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Начинайте с \hi{SDK}. Dockerfile --- когда нужен шаг, которого SDK не
+    умеет. Читать его обязаны все.}
+\end{frame}
+
+% 11
+\begin{frame}[fragile]{Образ из проекта}
+  \slidetop
+  {\footnotesize\texttt{HelloWorld.csproj}}
+\begin{lstlisting}[style=xml,basicstyle=\codesm,escapechar=|]
+<PropertyGroup>
+|\mk{c1}|  <ContainerRepository>helloworld</ContainerRepository>
+|\mk{c2}|  <ContainerFamily>noble-chiseled</ContainerFamily>
+|\mk{c3}|  <ContainerImageTag>3f9c2ab</ContainerImageTag>
+|\mk{c4}|  <InvariantGlobalization>true</InvariantGlobalization>
+</PropertyGroup>
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=9.2cm]c1) {имя в реестре};
+    \node at ([xshift=9.2cm]c2) {база: Ubuntu chiseled};
+    \node[text=accent] at ([xshift=9.2cm]c3) {в конвейере --- хэш коммита};
+    \node at ([xshift=9.2cm]c4) {культура не нужна};
+  \end{tikzpicture}
+
+\begin{lstlisting}[style=bash,basicstyle=\codesm]
+$ dotnet publish -t:PublishContainer
+\end{lstlisting}
+
+  \rulegap
+  \aside{SDK выбрал базу сам: \texttt{aspnet:10.0-noble-chiseled}. Без
+    \texttt{InvariantGlobalization} он берёт \lo{\texttt{noble-chiseled-extra}}
+    --- с ICU и часовыми поясами. Решение должно быть вашим, а не случайным.}
+\end{frame}
+
+% 12
+\begin{frame}[fragile]{Что SDK положил в образ}
+  \slidetop
+  \claim{Пользователь, точка входа и порт выставлены \hi{за вас}.}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ docker inspect helloworld:3f9c2ab --format '{{.Config.User}}'
+1654
+$ docker inspect helloworld:3f9c2ab --format '{{json .Config.Entrypoint}}'
+["dotnet","/app/HelloWorld.dll"]
+$ docker inspect helloworld:3f9c2ab --format '{{json .Config.ExposedPorts}}'
+{"8080/tcp":{}}
+\end{lstlisting}
+
+  \rulegap
+  \aside{1654 --- пользователь приложения, не администратор. Точка входа ---
+    списком: это \hi{exec-форма}. Порт 8080: ниже 1024 открывает только
+    администратор; \texttt{ASPNETCORE\_HTTP\_PORTS} из Л8 прописан в базе.}
+\end{frame}
+
+% 13
+\begin{frame}[fragile]{Dockerfile в два этапа}
+  \slidetop
+\begin{lstlisting}[style=plain,basicstyle=\codesm,escapechar=|]
+|\mk{d1}|FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+|\mk{d2}|COPY HelloWorld.csproj .
+RUN dotnet restore
+|\mk{d3}|COPY . .
+RUN dotnet publish -c Release -o /app --no-restore
+
+|\mk{d4}|FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled
+WORKDIR /app
+|\mk{d5}|COPY --from=build /app .
+|\mk{d6}|ENTRYPOINT ["dotnet", "HelloWorld.dll"]
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=9.6cm]d1) {этап сборки --- полный SDK};
+    \node[text=accent] at ([xshift=9.6cm]d2) {зависимости --- отдельным слоем};
+    \node at ([xshift=9.6cm]d3) {потом весь код};
+    \node[text=accent] at ([xshift=9.6cm]d4) {что поедет на сервер};
+    \node at ([xshift=9.6cm]d5) {только результат публикации};
+    \node at ([xshift=9.6cm]d6) {exec-форма, списком};
+  \end{tikzpicture}
+
+  \slidegap
+  \aside{SDK, исходники и кэш пакетов остались в первом этапе. Образ SDK
+    весит больше гигабайта; итоговый --- в несколько раз меньше.}
+\end{frame}
+
+% 14
+\begin{frame}[fragile]{Слои и кэш}
+  \slidetop
+  \claim{Порядок строк --- порядок \hi{инвалидации}.}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+#9 [build 3/6] COPY HelloWorld.csproj .
+#9 CACHED
+#10 [build 4/6] RUN dotnet restore
+#10 CACHED
+#11 [build 5/6] COPY . .
+#11 DONE 0.0s
+#12 [build 6/6] RUN dotnet publish -c Release -o /app --no-restore
+#12 DONE 1.3s
+\end{lstlisting}
+
+  \rulegap
+  \aside{Повторная сборка после правки \texttt{Program.cs}: \texttt{restore}
+    из кэша, публикация заново. Сверху --- что меняется редко. Рядом
+    \texttt{.dockerignore} с \texttt{bin} и \texttt{obj}. Образ собирается под
+    архитектуру процессора: на ARM-ноутбуке --- \lo{arm64}.}
+\end{frame}
+
+% 15
+\begin{frame}[fragile]{Один HelloWorld, четыре базы}
+  \slidetop
+  \claim{Разница в \hi{шесть} раз --- и вся она в базе.}
+
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ docker images hello-min
+IMAGE                      ID             DISK USAGE   CONTENT SIZE   EXTRA
+hello-min:alpine           0ff7f0aaaaa0        194MB         55.9MB
+hello-min:aot              50e6602bed9e       57.8MB         15.4MB
+hello-min:default          73e750cc609a        370MB         93.9MB
+hello-min:noble-chiseled   b3275a1200a1        185MB         52.7MB
+\end{lstlisting}
+
+  \rulegap
+  \aside{На диске --- распакованные слои, место на каждом узле. Содержимое ---
+    сжатые слои: то, что едет по сети на узел, где образа ещё нет.}
+\end{frame}
+
+% 16
+\begin{frame}{Четыре базы}
+  \slidetop
+  {\small\renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{@{}L{2.9cm}L{3.3cm}L{3.0cm}L{3.4cm}@{}}
+    & \colhead{accent}{что внутри} & \colhead{accent}{чем удобна}
+      & \colhead{alt}{чем платит} \\
+    \textbf{Debian}, по умолчанию & оболочка, пакеты, культуры
+      & всё есть, можно зайти внутрь & размер, много пакетов --- много
+      уязвимостей \\
+    \textbf{Alpine} & минимальный дистрибутив, другая libc
+      & маленький, оболочка есть & нативные библиотеки --- сюрпризы \\
+    \textbf{Ubuntu chiseled} & только то, что нужно .NET
+      & \hi{почти нечего патчить} & нет оболочки --- отладка снаружи \\
+    \textbf{runtime-deps + AOT} & системные библиотеки и ваш бинарник
+      & самый маленький, быстрый старт & цена AOT из Л2 \\
+  \end{tabular}}
+
+  \rulegap
+  \aside{Для курса: \hi{chiseled} по умолчанию, \texttt{-extra} --- если нужны
+    культуры, Debian --- если правда нужен пакет из дистрибутива.}
+\end{frame}
+
+% 17
+\begin{frame}[plain]
+  \statement{Образ, который не пересобирают, \hi{стареет} без единого
+    коммита.}
+\end{frame}
+
+% 18
+\begin{frame}{От чьего имени}
+  \slidetop
+  \versus{Пользователь 1654}{%
+    \begin{cbul}{accent}
+      \item обычный пользователь приложения
+      \item порт 8080
+      \item чужой код в процессе --- без прав
+    \end{cbul}}{root}{%
+    \begin{cbul}{alt}
+      \item администратор в контейнере
+      \item ядро общее с хостом
+      \item взлом процесса --- шаг до хоста
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{SDK ставит 1654 сам, на любой базе; chiseled --- тоже. Свой
+    Dockerfile на Debian без строки \texttt{USER} запускает процесс
+    \lo{от root}: нужна \texttt{USER \$APP\_UID}.}
+\end{frame}
+
+% 19
+\begin{frame}{Тег образа}
+  \slidetop
+  \versus{Хэш коммита}{%
+    \begin{cbul}{accent}
+      \item по тегу находится коммит
+      \item не перевешивается
+      \item откат --- предыдущий тег
+    \end{cbul}}{latest}{%
+    \begin{cbul}{alt}
+      \item неизвестно что
+      \item перевешивается каждой сборкой
+      \item откатиться на него нельзя
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{В манифест выкладки --- тег коммита или \hi{отпечаток}: отпечаток не
+    перевесит никто, даже по ошибке.}
+\end{frame}
+
+% 20
+\begin{frame}{Секреты --- не в образ}
+  \slidetop
+  \claim{Ни в каком виде.}
+
+  \begin{cbul}{alt}
+    \item образ читает любой с доступом к реестру
+    \item удалённый файл живёт в предыдущем слое
+    \item аргументы сборки видны в истории образа
+  \end{cbul}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Секреты приходят \hi{при запуске}: переменными или файлами от того,
+    кто запускает. Образ одинаковый везде, пароль --- у каждого окружения свой
+    (Л10, Л11).}
+\end{frame}
+
+% 21
+\begin{frame}[plain]
+  \keyline{Образ собирают один раз:\\
+    из проекта, на маленькой базе, без root и секретов,\\
+    с тегом коммита.}
+\end{frame}
+
+% ============================================================ 3. PROCESS ==
+\section{3. Процесс в контейнере}
+
+% 22
+\begin{frame}[plain]
+  \sectionopener{3}{Процесс в контейнере}{PID 1, сигнал остановки, лимиты
+    \hi{памяти} и процессора.}
+\end{frame}
+
+% 23
+\begin{frame}[fragile]{Кто получает сигнал}
+  \slidetop
+  \claim{\texttt{docker stop} шлёт сигнал завершения \hi{процессу №\,1}.}
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.40\textwidth}
+      \colhead{accent}{exec-форма}\par\vspace{0.5em}
+\begin{lstlisting}[style=plain,basicstyle=\codexs]
+ENTRYPOINT ["dotnet", "HelloWorld.dll"]
+\end{lstlisting}
+      \vspace{0.6em}
+      {\small PID 1 --- \hi{\texttt{dotnet}}: сигнал доходит до хоста из Л8.}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \colhead{alt}{shell-форма}\par\vspace{0.5em}
+\begin{lstlisting}[style=plain,basicstyle=\codexs]
+ENTRYPOINT dotnet HelloWorld.dll
+\end{lstlisting}
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ docker top shell-form -o pid,args
+PID                 COMMAND
+5186                /bin/sh -c dotnet HelloWorld.dll
+5206                dotnet HelloWorld.dll
+\end{lstlisting}
+      {\small PID 1 --- \lo{оболочка}: сигнал потомку не передаёт.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% 24
+\begin{frame}[fragile]{Одна строка --- десять секунд}
+  \slidetop
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ time docker stop --timeout 10 exec-form
+exec-form
+  0.01s user 0.01s system 17% cpu 0.117 total
+$ time docker stop --timeout 10 shell-form
+shell-form
+  0.02s user 0.01s system 0% cpu 10.131 total
+$ docker ps -a --filter name=-form --format '{{.Names}}  {{.Status}}'
+shell-form  Exited (137) Less than a second ago
+exec-form  Exited (0) 10 seconds ago
+\end{lstlisting}
+
+  \rulegap
+  \claim{\texttt{137 = 128 + 9}: процесс \lo{убит}, а не завершился.}
+
+  \aside{Последняя строка лога exec-формы --- «Application is shutting
+    down...». У shell-формы её нет: ни ответы, ни буферы не дописаны. В
+    chiseled shell-форма не запустится вовсе --- оболочки нет.}
+\end{frame}
+
+% 25
+\begin{frame}[fragile]{Рантайм видит лимиты}
+  \slidetop
+  \claim{75\,\% лимита --- \hi{куче}, полтора ядра --- два.}
+
+\begin{lstlisting}[style=bash,basicstyle=\codesm]
+$ docker run -d --name app --memory=512m --cpus=1.5 helloworld:3f9c2ab
+\end{lstlisting}
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ docker logs app | head -2
+info: HelloWorld[0]
+      GC limit 384 MiB, 2 CPU, server GC True
+\end{lstlisting}
+
+  \rulegap
+  \aside{Строка лога --- наша, одна при старте. Без лимитов тот же контейнер
+    на ноутбуке видит \lo{12} процессоров --- все ядра машины Docker Desktop. На
+    сервере --- все ядра узла.}
+\end{frame}
+
+% 26
+\begin{frame}[fragile]{Когда памяти не хватает}
+  \slidetop
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \colhead{accent}{по умолчанию}\par\vspace{0.5em}
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+      GC limit 192 MiB, 12 CPU, server GC True
+200 500 500
+running exit=0 oom=false
+\end{lstlisting}
+      \vspace{0.5em}
+      {\small Исключение в запросе. Процесс \hi{жив}.}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \colhead{alt}{лимит GC 512 MiB}\par\vspace{0.5em}
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+      GC limit 512 MiB, 12 CPU, server GC True
+200 200 000
+exited exit=137 oom=true
+\end{lstlisting}
+      \vspace{0.5em}
+      {\small Убит ядром. Ни исключения, ни лога.}
+    \end{column}
+  \end{columns}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Лимит контейнера 256 МиБ, подкачки нет; три запроса, каждый
+    удерживает 100 МиБ. Справа лимит сборщика переопределён
+    \texttt{DOTNET\_GCHeapHardLimit} \lo{выше} лимита контейнера.}
+\end{frame}
+
+% 27
+\begin{frame}{Вокруг лимитов}
+  \slidetop
+  \begin{cbul}{accent}
+    \item остальные 25\,\% --- стеки потоков, код JIT, нативные буферы
+    \item лимит сборщика \hi{не выше} лимита контейнера
+    \item серверный GC в маленьком контейнере сам подстраивает число куч
+    \item без лимита процессора рантайм видит все ядра узла
+  \end{cbul}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Куча --- не вся память процесса. Сборщик не видит то, что за её
+    пределами, а ядро считает всё.}
+\end{frame}
+
+% 28
+\begin{frame}{Куда пишет процесс}
+  \slidetop
+  \begin{cbul}{accent}
+    \item лог --- только в стандартный вывод (Л12)
+    \item файловая система контейнера \lo{умирает} вместе с ним
+    \item корень --- только для чтения: HelloWorld стартует
+    \item состояние --- в базе, кэше, хранилище (Л7)
+  \end{cbul}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Перезапуск в оркестраторе --- обычное событие, а не авария. Stateless
+    здесь уже не принцип, а физика.}
+\end{frame}
+
+% 29
+\begin{frame}[plain]
+  \keyline{Ваш процесс --- PID 1: он обязан услышать сигнал\\
+    и уложиться в лимит, который видит.}
+\end{frame}
+
+% ======================================================= 4. ORCHESTRATOR ==
+\section{4. Оркестратор}
+
+% 30
+\begin{frame}[plain]
+  \sectionopener{4}{Оркестратор}{Вы описываете, что должно быть; он
+    добивается, чтобы \hi{так было}.}
+\end{frame}
+
+% 31
+\begin{frame}[plain]
+  \vote{Сервис упал в три часа ночи. Кто его поднимет?}
+\end{frame}
+
+% 32
+\begin{frame}{Цикл согласования}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize,
+      cb/.style={box,minimum width=3.4cm,minimum height=1.1cm}]
+      \node[cb,draw=accent,line width=1.0pt] (want) at (0,0)
+        {\textbf{желаемое}\\3 пода};
+      \node[cb] (fact) at (5.0,0) {\textbf{фактическое}\\2 пода};
+      \node[cb] (act)  at (2.5,-2.0) {\textbf{действие}\\запустить один};
+      \draw[arra] (want) -- node[above,font=\scriptsize,text=muted]
+        {сравнить} (fact);
+      \draw[arr] (fact) -- (act);
+      \draw[arr] (act) -- (want);
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \claim{Вы описываете \hi{результат}, а не шаги.}
+
+  \aside{Цикл не кончается. Упал под, умер узел, поменялся образ --- разница
+    с желаемым, и оркестратор ищет шаг. Без человека, за секунды.}
+\end{frame}
+
+% 33
+\begin{frame}{Пять слов}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize]
+      \node[box,minimum width=2.6cm] (dep) at (0,0) {\textbf{Deployment}\\
+        желаемое};
+      \node[box,minimum width=2.6cm] (rs) at (0,-1.6) {набор реплик};
+      \draw[arr] (dep) -- (rs);
+
+      \node[newpod] (p1) at (4.0,-1.6) {};
+      \node[newpod] (p2) at (5.0,-1.6) {};
+      \node[newpod] (p3) at (7.6,-1.6) {};
+      \node[draw=hairline,dashed,line width=0.7pt,fit=(p1)(p2),inner sep=8pt,
+        label={[font=\scriptsize,text=muted]below:узел 1}] {};
+      \node[draw=hairline,dashed,line width=0.7pt,fit=(p3),inner sep=8pt,
+        label={[font=\scriptsize,text=muted]below:узел 2}] {};
+      \draw[arr] (rs) -- (p1);
+      \node[font=\scriptsize,text=accent] at (6.3,-0.95) {поды};
+
+      \node[box,draw=accent,line width=1.0pt,minimum width=2.8cm] (svc)
+        at (5.8,0.6) {\textbf{Service}\\постоянное имя};
+      \draw[arra] (svc) -- (p1);
+      \draw[arra] (svc) -- (p2);
+      \draw[arra] (svc) -- (p3);
+      \node[box,minimum width=2.2cm] (in) at (10.2,0.6) {вход снаружи};
+      \draw[arr] (in) -- (svc);
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \aside{Кластер из \hi{узлов}. Под --- один экземпляр, смертен, адрес меняется.
+    Service шлёт трафик только на \hi{готовые} поды. Всё связано метками, не
+    ссылками.}
+\end{frame}
+
+% 34
+\begin{frame}[fragile]{Манифест}
+  \slidetop
+\begin{lstlisting}[style=bash,basicstyle=\codexs]
+$ kubectl create deployment helloworld --image=registry.example.com/helloworld:3f9c2ab \
+    --replicas=3 --port=8080 --dry-run=client -o yaml
+\end{lstlisting}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.40\textwidth}
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: helloworld
+  name: helloworld
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: helloworld
+  strategy: {}
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+  template:
+    metadata:
+      labels:
+        app: helloworld
+    spec:
+      containers:
+      - image: registry.example.com/helloworld:3f9c2ab
+        name: helloworld
+        ports:
+        - containerPort: 8080
+        resources: {}
+status: {}
+\end{lstlisting}
+    \end{column}
+  \end{columns}
+
+  \rulegap
+  \aside{Скелет без кластера. Не хватает трёх вещей: \hi{конфигурации,
+    ресурсов, проб}.}
+\end{frame}
+
+% 35
+\begin{frame}[fragile]{Конфигурация и ресурсы}
+  \slidetop
+\begin{lstlisting}[style=plain,basicstyle=\codexs,escapechar=|]
+      - name: helloworld
+|\mk{m1}|        image: registry.example.com/helloworld:3f9c2ab
+        env:
+|\mk{m2}|        - name: ConnectionStrings__db
+          valueFrom:
+            secretKeyRef:
+|\mk{m3}|              name: helloworld-db
+              key: connection-string
+        resources:
+|\mk{m4}|          requests:
+            cpu: 250m
+            memory: 256Mi
+|\mk{m5}|          limits:
+            memory: 512Mi
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=9.2cm]m1) {тег коммита};
+    \node at ([xshift=9.2cm]m2) {переменная, как в Л10};
+    \node[text=accent] at ([xshift=9.2cm]m3) {значение --- из секрета};
+    \node at ([xshift=9.2cm]m4) {гарантия};
+    \node[text=accent] at ([xshift=9.2cm]m5) {потолок --- его увидит GC};
+  \end{tikzpicture}
+
+  \rulegap
+  \aside{Секрет хранится в base64 --- это \lo{не} шифрование (Л11).}
+\end{frame}
+
+% 36
+\begin{frame}{Запросы и лимиты}
+  \slidetop
+  \versus{requests}{%
+    \begin{cbul}{accent}
+      \item гарантия
+      \item по ним планировщик выбирает узел
+      \item \texttt{250m} --- четверть ядра
+    \end{cbul}}{limits}{%
+    \begin{cbul}{alt}
+      \item потолок
+      \item память сверх --- OOMKilled, код 137
+      \item процессор сверх --- притормаживание
+    \end{cbul}}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Лимит памяти --- то, от чего рантайм посчитает 75\,\% для кучи. Лимит
+    процессора многие не ставят сознательно; тогда рантайм видит все ядра
+    узла --- это решение, а не забывчивость.}
+\end{frame}
+
+% 37
+\begin{frame}{Три пробы}
+  \slidetop
+  {\renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{@{}L{2.4cm}L{3.6cm}L{3.6cm}L{3.4cm}@{}}
+    & \colhead{accent}{вопрос} & \colhead{alt}{если провалена}
+      & \colhead{accent}{что проверять} \\
+    \textbf{startup} & процесс уже стартовал? & ждать; остальные молчат
+      & то же, что liveness \\
+    \textbf{liveness} & жив или завис? & \lo{перезапуск} контейнера
+      & только сам процесс \\
+    \textbf{readiness} & слать ли сюда запросы? & убрать из балансировки
+      & \hi{зависимости} \\
+  \end{tabular}}
+
+  \slidegap
+  \aside{Один эндпоинт здоровья из Л8 отвечает на два разных вопроса одним
+    ответом. Нужно два.}
+\end{frame}
+
+% 38
+\begin{frame}[fragile]{Живость и готовность в ASP.NET Core}
+  \slidetop
+\begin{lstlisting}[style=csharp,basicstyle=\codexs,escapechar=|]
+builder.Services.AddHealthChecks()
+|\mk{h1}|    .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"])
+|\mk{h2}|    .AddDbContextCheck<AppDbContext>("db");
+
+|\mk{h3}|app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("live")
+});
+|\mk{h4}|app.MapHealthChecks("/health/ready");
+\end{lstlisting}
+  \begin{tikzpicture}[remember picture,overlay,every node/.style={rawlab}]
+    \node at ([xshift=10.6cm]h1) {ответил --- жив};
+    \node at ([xshift=10.6cm]h2) {база (Л13)};
+    \node[text=accent] at ([xshift=10.6cm]h3) {только live};
+    \node[text=accent] at ([xshift=10.6cm]h4) {все проверки};
+  \end{tikzpicture}
+
+  \slidegap
+  \aside{Так устроен проект умолчаний Aspire из Л12 --- но там эндпоинты только
+    в Development. В контейнере Production: публикуйте их \hi{явно}.}
+\end{frame}
+
+% 39
+\begin{frame}[fragile]{База упала}
+  \slidetop
+\begin{lstlisting}[style=term,basicstyle=\termsm]
+$ curl -s -w ' %{http_code}\n' localhost:8080/health/ready
+Healthy 200
+$ docker stop db
+db
+$ curl -s -w ' %{http_code}\n' localhost:8080/health/ready
+Unhealthy 503
+$ curl -s -w ' %{http_code}\n' localhost:8080/health/live
+Healthy 200
+\end{lstlisting}
+
+  \rulegap
+  \claim{Под \hi{жив}, но \lo{не готов}: не перезапускать, трафик не слать.}
+
+  \aside{Поднимется база --- готовность 200, под вернётся в балансировку сам.
+    Проверка должна быть дешёвой и быстрой: её зовут каждые пять секунд.}
+\end{frame}
+
+% 40
+\begin{frame}[fragile]{Пробы в манифесте}
+  \slidetop
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+\begin{lstlisting}[style=plain,basicstyle=\codexs]
+        startupProbe:
+          httpGet:
+            path: /health/live
+            port: 8080
+          failureThreshold: 30
+          periodSeconds: 1
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: 8080
+          periodSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: 8080
+          periodSeconds: 5
+          failureThreshold: 2
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{cbul}{accent}
+        \item старт --- до 30 секунд
+        \item зависание --- три провала, перезапуск
+        \item не готов --- два провала, вне балансировки
+      \end{cbul}
+      \vspace{1.2em}
+      {\large\lo{Liveness не проверяет зависимости.}\par}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% 41
+\begin{frame}{Каскад}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize,
+      cb/.style={box,minimum width=2.75cm,minimum height=1.05cm}]
+      \node[cb] (a1) at (0,0) {база недоступна\\минуту};
+      \node[cb,draw=alt,line width=1.0pt] (a2) at (3.35,0)
+        {liveness падает\\у \lo{всех}};
+      \node[cb] (a3) at (6.7,0) {все перезапущены\\разом};
+      \node[cb,draw=alt,line width=1.0pt] (a4) at (10.05,0)
+        {холодный старт\\под нагрузкой};
+      \draw[arrl] (a1) -- (a2); \draw[arrl] (a2) -- (a3);
+      \draw[arrl] (a3) -- (a4);
+
+      \node[cb] (b1) at (0,-2.0) {база недоступна\\минуту};
+      \node[cb,draw=accent,line width=1.0pt] (b2) at (3.35,-2.0)
+        {readiness\\падает};
+      \node[cb] (b3) at (6.7,-2.0) {поды вне\\балансировки, живы};
+      \node[cb,draw=accent,line width=1.0pt] (b4) at (10.05,-2.0)
+        {база вернулась ---\\поды тоже};
+      \draw[arra] (b1) -- (b2); \draw[arra] (b2) -- (b3);
+      \draw[arra] (b3) -- (b4);
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \aside{Минута недоступности базы стала десятью минутами недоступности
+    сервиса --- и сделал это оркестратор, \lo{точно} выполняя описание.}
+\end{frame}
+
+% 42
+\begin{frame}[plain]
+  \keyline{Оркестратор держит желаемое состояние.\\
+    Пробы --- всё, что он знает о вашем процессе.}
+\end{frame}
+
+% ============================================================= 5. ROLLOUT ==
+\section{5. Выкладка и откат}
+
+% 43
+\begin{frame}[plain]
+  \sectionopener{5}{Выкладка и откат}{Новая версия --- без остановки, старая
+    --- \hi{одной командой}.}
+\end{frame}
+
+% 44
+\begin{frame}{Постепенная выкладка}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize]
+      \foreach \y/\lab in {0/{старт нового}, -1/{новый готов --- старый ушёл},
+                           -2/{ещё один}, -3/{все новые}} {
+        \node[anchor=west,text=muted] at (5.6,\y) {\lab};
+      }
+      % step 1: three old, one new not ready
+      \node[oldpod] at (0,0) {}; \node[oldpod] at (1,0) {};
+      \node[oldpod] at (2,0) {}; \node[newwait] at (3.4,0) {};
+      % step 2
+      \node[oldpod] at (0,-1) {}; \node[oldpod] at (1,-1) {};
+      \node[newpod] at (2,-1) {}; \node[newwait] at (3.4,-1) {};
+      % step 3
+      \node[oldpod] at (0,-2) {}; \node[newpod] at (1,-2) {};
+      \node[newpod] at (2,-2) {}; \node[newwait] at (3.4,-2) {};
+      % step 4
+      \node[newpod] at (0,-3) {}; \node[newpod] at (1,-3) {};
+      \node[newpod] at (2,-3) {};
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \aside{Серый --- старая версия, \hi{залитый} --- новая и готовая, пунктир ---
+    новая, ещё не готовая: трафика у неё нет. \texttt{maxSurge: 1} --- на один
+    больше, \texttt{maxUnavailable: 0} --- ни на один меньше.}
+\end{frame}
+
+% 45
+\begin{frame}[fragile]{Остановка пода}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize]
+      \draw[hairline,line width=0.8pt] (0,0) -- (12.4,0);
+      \foreach \x/\t in {0/0, 2.0/5, 10.3/25, 12.4/30} {
+        \draw[hairline,line width=0.8pt] (\x,-0.1) -- (\x,0.1);
+        \node[below,font=\scriptsize,text=muted] at (\x,-0.12) {\t\,с};
+      }
+      \node[box,minimum width=1.9cm,anchor=south west] at (0,0.3)
+        {пауза\\preStop};
+      \node[box,draw=accent,line width=1.0pt,minimum width=8.1cm,
+        anchor=south west] at (2.1,0.3) {SIGTERM $\to$ остановка хоста из Л8,
+        таймаут 20\,с};
+      \node[box,draw=alt,line width=1.0pt,minimum width=1.9cm,
+        anchor=south west] at (10.4,0.3) {SIGKILL\\код 137};
+      \node[anchor=north west,font=\scriptsize,text=accent] at (0,-0.55)
+        {в это же время под убирают из Service};
+    \end{tikzpicture}
+  \end{center}
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.44\textwidth}
+\begin{lstlisting}[style=plain,basicstyle=\codexs]
+      terminationGracePeriodSeconds: 30
+      ...
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: 5
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \aside{Удаление из балансировки расходится по кластеру секундами ---
+        пауза ловит запоздавшие запросы. В chiseled нет команды
+        \texttt{sleep}: пауза --- средствами Kubernetes. Таймаут хоста меньше,
+        чем 30 минус пауза.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% 46
+\begin{frame}{Две версии одновременно}
+  \slidetop
+  \claim{Пока идёт выкладка, отвечают \hi{обе}.}
+
+  \begin{cbul}{accent}
+    \item схема базы подходит обеим --- колонку удаляют в два шага (Л13)
+    \item контракт API --- тоже: новое поле рядом со старым (Л9)
+    \item общее состояние: новая версия не кладёт в кэш то, что старая не
+      прочтёт (Л12)
+  \end{cbul}
+
+  \slidegap
+  \hrulethin{0.42}
+  \rulegap
+  \aside{Всё, что в курсе называлось совместимостью, здесь становится
+    \hi{условием} выкладки без остановки.}
+\end{frame}
+
+% 47
+\begin{frame}[fragile]{Откат}
+  \slidetop
+\begin{lstlisting}[style=bash,basicstyle=\codesm]
+$ kubectl rollout status deployment/helloworld
+$ kubectl rollout history deployment/helloworld
+$ kubectl rollout undo deployment/helloworld
+\end{lstlisting}
+
+  \rulegap
+  \claim{Откат возвращает \hi{образ}, но \lo{не базу}.}
+
+  \aside{Та же постепенная выкладка в обратную сторону, с теми же пробами.
+    Быстро --- потому что старый образ лежит в реестре под тегом коммита.
+    Основной путь в зрелой команде --- исправить и выложить вперёд.}
+\end{frame}
+
+% 48
+\begin{frame}{Весь путь}
+  \slidetop
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize,
+      cb/.style={box,minimum width=2.75cm,minimum height=1.05cm}]
+      \node[cb] (c) at (0,0) {коммит};
+      \node[cb] (ci) at (3.35,0) {конвейер\\тесты (Л14)};
+      \node[cb,draw=accent,line width=1.0pt] (img) at (6.7,0)
+        {образ\\тег коммита};
+      \node[cb] (man) at (10.05,0) {тег\\в манифесте};
+      \node[cb] (roll) at (10.05,-2.0) {постепенная\\выкладка};
+      \node[cb,draw=accent,line width=1.0pt] (pr) at (6.7,-2.0)
+        {пробы};
+      \node[cb] (tr) at (3.35,-2.0) {трафик};
+      \draw[arr] (c) -- (ci); \draw[arr] (ci) -- (img);
+      \draw[arr] (img) -- (man); \draw[arr] (man) -- (roll);
+      \draw[arr] (roll) -- (pr); \draw[arra] (pr) -- (tr);
+    \end{tikzpicture}
+  \end{center}
+
+  \slidegap
+  \aside{Оркестратор ничего не добавляет к сервису. Он требует, чтобы сервис
+    был таким, каким мы его строили: stateless, настраиваемым снаружи,
+    наблюдаемым, корректно останавливающимся и честным на вопрос «ты готов?».}
+\end{frame}
+
+% 49
+\begin{frame}[plain]
+  \keyline{Новая версия входит только готовой, старая уходит,\\
+    только доработав. Откат --- одна команда.}
+\end{frame}
+
+\end{document}
