@@ -9,8 +9,8 @@
    проверки. Строка лога — через `[LoggerMessage]`, не интерполяцией (иначе `CA1848` с анализаторами
    четырнадцатой). Новых проверок здоровья студент не писал: `self` дал `AddServiceDefaults()`, PostgreSQL и
    Redis — интеграции Aspire.
-2. **Шаг 2.** Три свойства в `Shop.Api.csproj`, тег — хэш коммита, а не `latest` и не `1.0`. Образ собран
-   SDK, Dockerfile нет. Студент может сказать, на какой базе собран образ, не открывая вывод.
+2. **Шаг 2.** `ContainerRepository` в `Shop.Api.csproj`, тег — хэш коммита, а не `latest` и не `1.0`. Образ
+   собран SDK, Dockerfile нет. Образов два, студент показывает, что различается один слой, и говорит, что в нём.
 3. **Шаг 3.** Строки подключения — переменными в `compose.yaml`, а не в `appsettings.json` внутри образа.
    Migration запущена с хоста отдельной командой, а не `Migrate()` при старте сервиса.
 4. **Шаг 4.** Готовность без базы — `503`, живость — `200`; студент объясняет, что из этого сделал бы
@@ -24,25 +24,30 @@
 migration, `Shop.Api` с Redis, `HybridCache`, PostgreSQL и `GET /orders/{number}`; **без JWT и без
 tests**. Анализаторы четырнадцатой (`latest-recommended`, `TreatWarningsAsErrors`) включены — сборка чистая.
 
+Заготовка собиралась на другом базовом образе, чем в условии. Поэтому шаг 2 ниже — с проекта `HelloWorld` из
+лекции на базовом образе по умолчанию (Docker 29.1, Linux x64); на `Shop.Api` число слоёв и хэши будут свои.
+Шаги 3 и 4 от базового образа не зависят.
+
 **Шаг 2.**
 
 ```text
-$ dotnet publish Shop.Api -t:PublishContainer -p:ContainerImageTag=$TAG
-  Building image 'shop-api' with tags 'add5b48' on top of base image 'mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled'.
-  Pushed image 'shop-api:add5b48' to local registry via 'Docker'.
-$ docker images shop-api
-IMAGE              ID             DISK USAGE   CONTENT SIZE   EXTRA
-shop-api:add5b48   4836e5b045b8        201MB         56.9MB
-$ docker inspect shop-api:$TAG --format '{{.Config.User}}'
+$ dotnet publish -t:PublishContainer
+  Building image 'helloworld' with tags '3f9c2ab' on top of base image 'mcr.microsoft.com/dotnet/aspnet:10.0'.
+  Pushed image 'helloworld:3f9c2ab' to local registry via 'Docker'.
+$ docker inspect helloworld:3f9c2ab --format '{{.Config.User}}'
 1654
-$ docker inspect shop-api:$TAG --format '{{json .Config.Entrypoint}}'
-["dotnet","/app/Shop.Api.dll"]
-$ docker inspect shop-api:$TAG --format '{{json .Config.ExposedPorts}}'
+$ docker inspect helloworld:3f9c2ab --format '{{json .Config.Entrypoint}}'
+["dotnet","/app/HelloWorld.dll"]
+$ docker inspect helloworld:3f9c2ab --format '{{json .Config.ExposedPorts}}'
 {"8080/tcp":{}}
 ```
 
-Без `InvariantGlobalization`: `on top of base image 'mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra'`,
-258 MB на диске и 72,8 MB по сети — на 57 и 16 больше. Разница — ICU и часовые пояса.
+Слоёв восемь; после правки одной строки различается один, с приложением:
+
+```text
+< sha256:93c55cdd6cedf4c1ad636928d040775d40c3c5c9a960d641757533cecfe2c6ec
+> sha256:5f80b76a1d242df1de2c4570438b51a530b8cba6184c4cf904ddf7382e762f2c
+```
 
 **Шаги 3 и 4.**
 
@@ -84,8 +89,8 @@ info: Shop.Api[1684568859]
       GC limit 384 MiB, 2 CPU
 ```
 
-**Дополнительное задание.** Манифест эталона — Deployment и Service, как на кадрах 35, 40 и 45 лекции, с
-`shop-api`, `ConnectionStrings__shopdb` и готовностью на `/health`:
+**Дополнительное задание.** Манифест эталона — Deployment и Service, как на кадрах 35 и 36 лекции, с
+`shop-api`, `ConnectionStrings__shopdb`, `livenessProbe` на `/health/live` и `readinessProbe` на `/health`:
 
 ```text
 $ docker run --rm -v "$PWD/k8s":/m ghcr.io/yannh/kubeconform -strict -summary /m/shop-api.yaml
@@ -99,30 +104,29 @@ Summary: 2 resources found in 1 file - Valid: 2, Invalid: 0, Errors: 0, Skipped:
 
 | Правка | Что будет |
 |---|---|
-| `Predicate` у `/health/live` убрать | Живость начинает проверять базу и Redis: без базы — `Unhealthy 503`, как готовность. В кластере это каскад с кадра 41 |
-| `ContainerFamily` убрать | База — `aspnet:10.0` на Debian, образ заметно больше; пользователь всё равно 1654: его ставит SDK |
+| `Predicate` у `/health/live` убрать | Живость начинает проверять базу и Redis: без базы — `Unhealthy 503`, как готовность. В кластере это верхний ряд кадра 42 |
+| Изменить строку кода и собрать образ | Меняется один слой, с приложением; остальные общие с предыдущим образом |
 | Лимит памяти `256M` | Строка лога — `GC limit 192 MiB` |
 | `cpus` убрать | В строке — все процессоры машины Docker Desktop, у автора 12 |
-| Свой Dockerfile с shell-формой точки входа на `aspnet:10.0` | `docker compose stop api` ждёт десять секунд, код выхода 137, строки «Application is shutting down» нет. На chiseled такой образ не запустится вовсе: оболочки нет |
 
 ## Вопросы и короткие ответы
 
 - **Почему не `MapDefaultEndpoints()`?** *Метод публикует `/health` и `/alive` только в Development
   (`app.Environment.IsDevelopment()`). Контейнер по умолчанию — Production: пробам нечего было бы спросить.*
-- **Какую базу выбрал SDK без `InvariantGlobalization` и почему?** *`noble-chiseled-extra`: приложению
-  нужна культура, а значит ICU. Плюс 57 MB на диске. Решение — ваше, а не случайное.*
+- **Сколько слоёв различается и что из этого следует?** *Один, с результатом сборки. Слой определяется хэшем
+  содержимого, остальные совпали, поэтому сервер, на котором есть предыдущая версия, загрузит только его.*
 - **Где ключ подписи token из `user-jwts`?** *В user secrets на машине разработчика; они читаются только
   в Development. В контейнере Production ключа нет — валидировать token нечем, запросы с ним получат `401`.
   Ключ — переменной окружения в `compose.yaml` (или секретом в кластере), не в образе.* В эталоне JWT
   нет; ответ проверен рассуждением, не запуском.
 - **Откуда 384 и 2?** *75 % от 512 МиБ — по умолчанию для кучи в контейнере с лимитом; 1,5 процессора
   округлены вверх. Без `cpus` — все ядра машины, на сервере — все ядра узла.*
-- **Liveness на `/health` и база недоступна минуту?** *Проваливается живость у всех трёх подов, все
-  перезапускаются, холодный старт под нагрузкой; база вернулась — а сервиса нет.*
+- **Liveness на `/health` и база недоступна минуту?** *Живость неуспешна у всех трёх экземпляров, все
+  перезапускаются одновременно, кэши пусты; база вернулась, а сервис ещё нет.*
 
 **Спросить устно, если есть время:** почему migration не запускается при старте сервиса (три экземпляра
 одновременно, права на схему у сервиса); почему `ports` у Redis нет, а у PostgreSQL есть (migration с
-хоста); что изменится, если пересобрать образ через месяц без единого коммита (другая база — патчи).
+хоста); что изменится, если пересобрать образ через месяц без единого коммита (обновлённый базовый образ — патчи).
 
 **Частые ошибки:** тег `latest`; `TAG` не задан в той оболочке, где запущен `docker compose` (compose
 предупреждает `The "TAG" variable is not set` и ищет образ `shop-api:` — не найдёт); строка подключения

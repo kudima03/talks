@@ -1,6 +1,6 @@
-# Лабораторная 15. Сервис в контейнере: образ, пробы и остановка
+# Лабораторная 15. Сервис в контейнере: образ, проверки состояния и остановка
 
-**К лекции:** [Л15. Контейнер и оркестратор: от образа до выкладки](../L15-containers-and-orchestration.md)
+**К лекции:** [Л15. Контейнер и оркестратор: от образа до публикации](../L15-containers-and-orchestration.md)
 **Условие:** всё из терминала. Нужно решение из четырнадцатой лабораторной: `Shop.Api` с
 `AddServiceDefaults()`, `AddRedisDistributedCache("cache")` и `AddNpgsqlDataSource("shopdb")`, `/health` из
 восьмой, `ShopDbContext` и migrations в `Shop.Data`, `dotnet-ef` в tool manifest, `Directory.Build.props` с
@@ -49,9 +49,7 @@ analyzers. Docker запущен. AppHost сегодня не нужен: сер
 1. В `Shop.Api.csproj`, в `<PropertyGroup>`:
 
    ```xml
-   <InvariantGlobalization>true</InvariantGlobalization>
    <ContainerRepository>shop-api</ContainerRepository>
-   <ContainerFamily>noble-chiseled</ContainerFamily>
    ```
 
 2. Commit, затем образ с тегом этого коммита:
@@ -62,7 +60,7 @@ analyzers. Docker запущен. AppHost сегодня не нужен: сер
    ```
 
    В PowerShell — `$env:TAG = git rev-parse --short HEAD` и `-p:ContainerImageTag=$env:TAG`.
-3. Найдите в выводе строку `Building image` и прочитайте, на какой базе собран образ. Затем
+3. Найдите в выводе строку `Building image` и прочитайте, какой базовый образ выбрал SDK. Затем
    `docker images shop-api` и три вопроса к образу:
 
    ```sh
@@ -71,8 +69,17 @@ analyzers. Docker запущен. AppHost сегодня не нужен: сер
    docker inspect shop-api:$TAG --format '{{json .Config.ExposedPorts}}'
    ```
 
-**Вопрос:** уберите `InvariantGlobalization` и соберите ещё раз с другим тегом. Какую базу выбрал SDK и
-почему? Сколько весит разница? Верните свойство.
+4. Измените одну строку в коде `Shop.Api`, сделайте ещё один commit и соберите образ с его тегом. Сравните
+   слои двух образов:
+
+   ```sh
+   docker inspect shop-api:<ТЕГ> --format '{{range .RootFS.Layers}}{{println .}}{{end}}'
+   ```
+
+   Дальше работайте со вторым образом: `TAG` — его тег.
+
+**Вопрос:** сколько слоёв в образе и сколько из них различаются? Что в этом слое и что из этого следует для
+сервера, на котором предыдущая версия уже есть?
 
 ## 3. Сервис рядом с базой и Redis
 
@@ -144,8 +151,19 @@ analyzers. Docker запущен. AppHost сегодня не нужен: сер
 
 **Манифест Kubernetes.** Сгенерируйте скелет: `kubectl create deployment shop-api --image=shop-api:<TAG>
 --replicas=3 --port=8080 --dry-run=client -o yaml > k8s/shop-api.yaml`. Допишите: строки подключения из
-`Secret`, `requests` и `limits` по памяти, `livenessProbe` на `/health/live` и `readinessProbe` на `/health`,
-`preStop` с паузой. Рядом — `Service` на порт `8080`. Кластер не нужен: проверьте файл по схеме,
+`Secret`, `requests` и `limits` по памяти, `livenessProbe` на `/health/live` и `readinessProbe` на `/health`.
+Проверка — это несколько строк у контейнера:
+
+```yaml
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: 8080
+          periodSeconds: 10
+          failureThreshold: 3
+```
+
+Рядом — `Service` на порт `8080`. Кластер не нужен: проверьте файл по схеме,
 
 ```sh
 docker run --rm -v "$PWD/k8s":/m ghcr.io/yannh/kubeconform -strict -summary /m/shop-api.yaml
@@ -154,11 +172,11 @@ docker run --rm -v "$PWD/k8s":/m ghcr.io/yannh/kubeconform -strict -summary /m/s
 Если у вас есть кластер (kind, minikube, Kubernetes в Docker Desktop) — примените и посмотрите
 `kubectl rollout status`.
 
-**Вопрос:** что случится со всеми тремя подами, если `livenessProbe` направить на `/health`, а база станет
+**Вопрос:** что случится со всеми тремя экземплярами, если `livenessProbe` направить на `/health`, а база станет
 недоступна на минуту?
 
 ## Как проходит приёмка
 
 Принимающий смотрит `docker compose ps`, просит повторить три `curl` из шага 4 и может попросить изменить одну
-вещь — точку входа образа на shell-форму, `Predicate` у `/health/live` или лимит памяти — и заранее сказать, что
-изменится в остановке, в ответе пробы или в строке лога.
+вещь — `Predicate` у `/health/live`, строку кода перед пересборкой или лимит памяти — и заранее сказать, что
+изменится в ответе проверки, в слоях образа или в строке лога.

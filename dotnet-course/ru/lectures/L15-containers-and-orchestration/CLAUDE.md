@@ -15,77 +15,88 @@ Adding, cutting or reordering a frame means renumbering the cues and the README 
 ## Scope
 
 The lecture picks up what Л14 §8 left «за рамками курса»: deployment and operation. It is an
-infrastructure lecture taught from the service's side — what the image, the process and the probes
-must be for an orchestrator to run them — not a Kubernetes course. Kubernetes vocabulary is limited to
-the five words of frame 33; Helm, Ingress controllers, operators, service meshes and autoscaling
-configuration stay out. Docker Compose is the local tool (Л12), Aspire's own deploy is not covered.
+infrastructure lecture taught from the service's side — what the image, the process and the health
+checks must be for an orchestrator to run them — not a Kubernetes course. Kubernetes vocabulary is
+limited to the five words of frames 32–33 (cluster, node, Pod, Deployment, Service); ReplicaSet, Helm,
+Ingress controllers, operators, service meshes and autoscaling configuration stay out. Docker Compose is
+the local tool (Л12), Aspire's own deploy is not covered.
+
+## Settled by the author's review — do not reverse
+
+- **No jargon.** Technical wording only: an image is «запускают», «передают», «загружают», never «едет»;
+  a tag is «изменяемая ссылка», not «табличка»; production, not «прод».
+- **No tour of concrete base images** (Debian, Alpine, chiseled, sizes per base). The deck uses the default
+  `aspnet:10.0` and says only «базовый образ».
+- **No frame on the container user.** User 1654 is one line on frame 14, `USER $APP_UID` one line on 15.
+- **Stopping is one frame (22): graceful shutdown.** No exec/shell-form comparison, no PID 1 details, no
+  `preStop` timeline.
+- **«Экземпляр», not «под».** Pod is introduced once, on frame 32, in Latin script, as «один экземпляр
+  сервиса»; everything else says «экземпляр».
+- **The orchestrator is shown in diagrams.** The generated manifest (35) stays; the probes are a timeline
+  (41), not YAML — the YAML is in the lab's extra task.
+- **«Публикация» means the new version reaching users.** `dotnet publish` is always named as the command.
 
 ## Shape
 
-- **49 frames**: §1 2–8, §2 9–21, §3 22–29, §4 30–42, §5 43–49. Timings 12/23/15/20/10 = 80.
-- **Two `\vote` frames**: 3, 31. The third `[ВОПРОС В ЗАЛ]` (base down — restart?) is voice only and
-  leads into frame 37's table.
-- **Keylines** close every section: 8, 21, 29, 42, 49. **Statement**: 17 («Образ, который не
-  пересобирают, стареет без единого коммита.»).
-- **The one `\lo` caution line** is frame 40: «Liveness не проверяет зависимости.» Other `\lo` uses
-  are the second side of a comparison or a single word inside a sentence.
+- **49 frames**: §1 2–10, §2 11–20, §3 21–28, §4 29–43, §5 44–49. Timings 17/17/13/23/10 = 80.
+- **Two `\vote` frames**: 3, 30. The third `[ВОПРОС В ЗАЛ]` (database down — restart?) is voice only and
+  leads into frame 38.
+- **Keylines** close every section: 10, 20, 28, 43, 49. **Statement**: 17.
+- **The one `\lo` caution line** is frame 41: «Liveness не проверяет зависимости.» Other `\lo` uses are the
+  second side of a comparison or a single word inside a sentence.
 - **Ending is the same as every other lecture's**: keyline 49, then a voice-only «Сегодня мы…» recap and
   the lab announcement. No farewell, no contact frame, no speaker notes, no lab mentions on slides.
-- Frame 5's title carries the claim («процесс, которому ядро урезало мир») to free height for the
-  diagram and the two-column comparison under it.
-- Frame 14 is a **filtered excerpt** of the BuildKit output (only the `build` stage steps 3–6 kept); no
-  line is altered. Frame 15 drops the trailing spaces Docker prints in the empty `EXTRA` column.
-- Frame 26 shows output only; the command is in the aside (256 MiB, `--memory-swap=256m`, three
-  `POST /leak?mb=100`). The leading spaces of the GC line are the logger's own indentation.
-- Frame 34 is one `kubectl` output split into two columns at `template:`; nothing is cut.
+- Layers take two frames: 7 is what a layer is (and the read/write/delete rules), 8 is what it is for.
+  Frame 19 relies on the delete rule of 7; frame 16 on the cache point of 8.
+- Frames 24–26 are one argument: two limits, then each limit hit in turn. The bars are to scale.
+- Frame 16 is a **filtered excerpt** of the BuildKit output (only the `build` stage steps 3–6 kept); no
+  line is altered. Frame 13 lets the listing wrap one long line.
+- Frame 35 is one `kubectl` output split into two columns at `template:`; nothing is cut.
 - Frame 47 shows `kubectl rollout` commands **without output**: there was no cluster.
-- **The script has no code blocks.** Every listing on a frame is described in its cue and was run in
-  scratch; the index row therefore shows 0 listings. Prose is 8 390 words by the index count, just under
-  the 8 500 floor, like Л10 and Л14.
+- **The script has no code blocks.** Every listing on a frame is described in its cue; the index row
+  therefore shows 0 listings. Prose is about 7 200 words, under the 8 500 floor.
 
-## How it was checked (SDK 11.0.101 targeting net10.0, runtime 10.0.16 in the images, Docker Desktop 29.10.1, macOS arm64; scratch projects, not committed)
+## How it was checked
 
-- `HelloWorld` = `dotnet new web` retargeted to net10.0, plus `InvariantGlobalization`, health checks
-  (`Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` 10.0.16,
-  `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.4), a startup log line `GC limit … MiB, … CPU, server GC …`
-  and a `POST /leak?mb=` endpoint for frame 26. The leak endpoint and the extra log field are demo scaffolding
+Docker 29.1.3 on Linux x64, SDK 11.0.100 targeting net10.0, runtime 10.0.16 in the images; scratch
+projects, not committed. Exceptions are marked.
+
+- `HelloWorld` = `dotnet new web` retargeted to net10.0, plus a startup log line `GC limit … MiB, … CPU`, a
+  `POST /leak?mb=` endpoint (25, 26) and a three-second `GET /slow` (22). The endpoints are demo scaffolding
   and are not on any slide.
-- 11, 12: `dotnet publish -t:PublishContainer` with the four properties of frame 11 → base
-  `aspnet:10.0-noble-chiseled`; without `InvariantGlobalization` → `noble-chiseled-extra`. User 1654 is set
-  by the SDK even on the Debian base; a hand-written Dockerfile on `aspnet:10.0` gives root.
-- 13, 14: the frame-13 Dockerfile, rebuilt after editing `Program.cs`. Base digest `sha256:b0d2fb52…` on
-  frame 7 is the one BuildKit resolved for `aspnet:10.0-noble-chiseled` that day; it will change.
-- 15, 16: a separate minimal app (`CreateSlimBuilder`) on four bases; AOT image built on
-  `sdk:10.0-noble-aot` into `runtime-deps:10.0-noble-chiseled`, `-r linux-arm64`, `PublishAot` passed to
-  `restore` as well (without it the result is silently self-contained, 184 MB).
-- 23, 24: exec form on chiseled vs shell form on `aspnet:10.0` (chiseled has no shell); `--timeout 10`
-  is explicit because the default `docker stop` here waited about 3 s, not 10.
-- 25: `--memory=512m --cpus=1.5`. 12 CPU without a limit = Docker Desktop VM cores.
-- 26: Docker Desktop allows swap by default — without `--memory-swap` the container is never OOM-killed.
-- 34: `kubectl create deployment … --dry-run=client -o yaml` with `KUBECONFIG=/dev/null`; no cluster.
-- 35, 40, 45: the full Deployment + Service manifest (`k8s/helloworld.yaml` in scratch) validated with
-  `ghcr.io/yannh/kubeconform -strict -summary -kubernetes-version 1.34.0`: Valid 2, Invalid 0, including
-  `preStop: sleep`. **Not applied anywhere**: probe, rollout and pod-shutdown behaviour on 37–47 is from the
-  Kubernetes documentation.
-- 38, 39: the frame-38 code with a PostgreSQL container on a Docker network; `docker stop db` → ready 503,
-  live 200, log line `Health check db with status Unhealthy`.
-- 38 aside: Aspire 13.6.4 ServiceDefaults template — `self` check tagged `live`, `/health` and `/alive`
+- 4: `uname -r` is identical on the host and in the container.
+- 5: `docker top` gives PID 1322901, `/proc/1/cmdline` inside is the same `dotnet`. `/proc/1/ns` differs from
+  the host in cgroup, ipc, mnt, net, pid, uts and is **the same** in `user` and `time`.
+- 8: two Dockerfile builds one line apart: 9 layers, 1 differs. Layer sizes from `docker history`: OS
+  87.7 + 45.7 MB, runtime 83.2 + 27.5 MB, application 147 kB. An SDK-built pair: 8 layers, 1 differs.
+- 9: digest `sha256:48d99854…` is what `aspnet:10.0` resolved to that day; it will change.
+- 13, 14: `dotnet publish -t:PublishContainer` with the two properties of frame 13. User 1654 is set by the
+  SDK; a hand-written Dockerfile on `aspnet:10.0` without `USER` gives root.
+- 22: `docker stop` during a `GET /slow`: the response is 200, then `Exited (0)`.
+- 23: `--memory=512m --cpus=1.5`. Without limits: 12 CPU, 38328 MiB (37 GiB).
+- 25, 26: `--memory=256m --memory-swap=256m`, three `POST /leak?mb=100`; frame 26 adds
+  `DOTNET_GCHeapHardLimit=0x20000000`. After frame 25 `GET /` still answers 200.
+- 27: `--read-only` — starts and answers.
+- 35: `kubectl create deployment … --dry-run=client -o yaml` with `KUBECONFIG=/dev/null`; no cluster.
+- 36: part of a full Deployment + Service manifest validated with `ghcr.io/yannh/kubeconform -strict
+  -kubernetes-version 1.34.0`, probes included. **Not applied anywhere**: behaviour on 34, 37, 38, 41, 42, 45
+  and 47 is from the Kubernetes documentation.
+- 39, 40: the frame-39 code with a PostgreSQL container; `docker stop db` → ready 503, live 200 (Docker
+  Desktop, macOS arm64).
+- 39 aside: Aspire 13.6.4 ServiceDefaults template — `self` check tagged `live`, `/health` and `/alive`
   mapped only in Development.
 - Lab: reduced LAB14-state reference (ServiceDefaults, Data with one migration, Api with Redis, HybridCache,
-  PostgreSQL, LAB14 analyzers; **no JWT, no tests**) — every output in the review file observed on it. The
-  JWT question is answered by reasoning only. The lab against a real LAB10–LAB14 chain has **not** been run.
+  PostgreSQL, LAB14 analyzers; **no JWT, no tests**), macOS arm64. The JWT question is answered by reasoning
+  only. That run used another base image; what was not re-run on the default base is marked in the review
+  file. The lab against a real LAB10–LAB14 chain has **not** been run.
 
 ## Lab
 
-Carries forward the LAB14 solution; adds `/health/live`, a `[LoggerMessage]` startup line, three csproj
-properties and `compose.yaml`. About twenty-five minutes: four steps, one question per step, three
-experiments that mirror frames 24, 25 and 39. Migration runs from the host with `dotnet ef`, as in LAB13 —
-not at service start. Kubernetes is the extra task, checked by schema (kubeconform), cluster optional.
+Carries forward the LAB14 solution; adds `/health/live`, a `[LoggerMessage]` startup line, a csproj property
+and `compose.yaml`. About twenty-five minutes: four steps, one question per step, three experiments that
+mirror frames 22, 23 and 40. Migration runs from the host with `dotnet ef`, as in LAB13 — not at service
+start. Kubernetes is the extra task, checked by schema (kubeconform), cluster optional.
 
-## Open items (the author's call — see «Открытые вопросы» in `README.md`)
+## Open items
 
-1. No Kubernetes cluster was used; frames 37–47 describe documented behaviour, not observed.
-2. Output is from Docker Desktop on arm64 (12 CPU, 3 s default stop timeout locally).
-3. Built with SDK 11 targeting net10.0; SDK-version lines (image history) kept off the slides.
-4. Server GC heap-count adaptation in small containers (frame 27) is from the .NET docs, not measured.
-5. Latin Modern fallback not checked.
+The author's call — see «Открытые вопросы» in `README.md`.
