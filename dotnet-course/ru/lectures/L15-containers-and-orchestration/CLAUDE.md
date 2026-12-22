@@ -38,15 +38,15 @@ the local tool (Л12), Aspire's own deploy is not covered.
 
 ## Shape
 
-- **51 frames**: §1 2–10, §2 11–20, §3 21–28, §4 29–43, §5 44–49, closing 50–51. Timings 17/17/13/23/10 = 80.
+- **50 frames**: §1 2–10, §2 11–20, §3 21–28, §4 29–43, §5 44–49, closing 50. Timings 17/17/13/23/10 = 80.
 - **Two `\vote` frames**: 3, 30. The third `[ВОПРОС В ЗАЛ]` (database down — restart?) is voice only and
   leads into frame 38.
 - **Keylines** close every section: 10, 20, 28, 43, 49. **Statement**: 17.
 - **The one `\lo` caution line** is frame 41: «Liveness не проверяет зависимости.» Other `\lo` uses are the
   second side of a comparison or a single word inside a sentence.
 - **This lecture closes the course** (author's request): keyline 49, a voice-only «Сегодня мы…» recap and
-  the lab announcement, then the Telegram contact (50) and the thank-you `\shout` (51). No other lecture
-  has this ending. No speaker notes, no lab mentions on slides.
+  the lab announcement, then one frame (50): «Спасибо за прослушивание моего курса!» with Telegram and
+  e-mail. No other lecture has this ending. No speaker notes, no lab mentions on slides.
 - `slides/img/telegram-qr.png` is a copy of the one in Л1; if the contact changes, change both.
 - Layers take two frames: 7 is what a layer is (and the read/write/delete rules), 8 is what it is for.
   Frame 19 relies on the delete rule of 7; frame 16 on the cache point of 8.
