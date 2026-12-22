@@ -23,7 +23,7 @@
 
 | № | Лекция | Разделов | Кадров | Листингов | Слов прозы | Материалы |
 |---|---|---|---|---|---|---|
-| L01 | [Л1. Платформа .NET и dotnet CLI](L01-platform/L01-platform.md) | 6 | 37 | 12 | 8 125 | [тезисы](L01-platform/README.md) · [слайды](L01-platform/slides/L01-platform-slides.tex) · [лабораторная](L01-platform/lab/LAB01-task.md) |
+| L01 | [Л1. Платформа .NET и dotnet CLI](L01-platform/L01-platform.md) | 6 | 37 | 12 | 8 139 | [тезисы](L01-platform/README.md) · [слайды](L01-platform/slides/L01-platform-slides.tex) · [лабораторная](L01-platform/lab/LAB01-task.md) |
 | L02 | [Л2. Сборки, модели поставки и память](L02-assemblies-and-memory/L02-assemblies-and-memory.md) | 5 | 31 | 5 | 9 216 | [тезисы](L02-assemblies-and-memory/README.md) · [слайды](L02-assemblies-and-memory/slides/L02-assemblies-and-memory-slides.tex) · [лабораторная](L02-assemblies-and-memory/lab/LAB02-task.md) |
 | L03 | [Л3. C#: философия языка и система типов](L03-csharp-philosophy/L03-csharp-philosophy.md) | 5 | 30 | 6 | 6 676 | [тезисы](L03-csharp-philosophy/README.md) · [слайды](L03-csharp-philosophy/slides/L03-csharp-philosophy-slides.tex) · [лабораторная](L03-csharp-philosophy/lab/LAB03-task.md) |
 | L04 | [Л4. C#: конструкции, делегаты и ошибки](L04-csharp-constructs/L04-csharp-constructs.md) | 5 | 49 | 6 | 7 760 | [тезисы](L04-csharp-constructs/README.md) · [слайды](L04-csharp-constructs/slides/L04-csharp-constructs-slides.tex) · [лабораторная](L04-csharp-constructs/lab/LAB04-task.md) |
@@ -36,8 +36,8 @@
 | L11 | [Л11. Безопасность: аутентификация и авторизация](L11-security/L11-security.md) | 5 | 58 | 4 | 8 505 | [тезисы](L11-security/README.md) · [слайды](L11-security/slides/L11-security-slides.tex) · [лабораторная](L11-security/lab/LAB11-task.md) |
 | L12 | [Л12. Кэширование, логирование и наблюдаемость](L12-caching-and-observability/L12-caching-and-observability.md) | 4 | 52 | 4 | 9 099 | [тезисы](L12-caching-and-observability/README.md) · [слайды](L12-caching-and-observability/slides/L12-caching-and-observability-slides.tex) · [лабораторная](L12-caching-and-observability/lab/LAB12-task.md) |
 | L13 | [Л13. Данные: базы, ADO.NET и EF Core](L13-data-access/L13-data-access.md) | 5 | 57 | 11 | 9 213 | [тезисы](L13-data-access/README.md) · [слайды](L13-data-access/slides/L13-data-access-slides.tex) · [лабораторная](L13-data-access/lab/LAB13-task.md) |
-| L14 | [Л14. Тестирование и качество](L14-testing/L14-testing.md) | 8 | 58 | 6 | 8 395 | [тезисы](L14-testing/README.md) · [слайды](L14-testing/slides/L14-testing-slides.tex) · [лабораторная](L14-testing/lab/LAB14-task.md) |
-| L15 | [Л15. Контейнер и оркестратор: от образа до публикации](L15-containers-and-orchestration/L15-containers-and-orchestration.md) | 5 | 49 | 0 | 7 329 | [тезисы](L15-containers-and-orchestration/README.md) · [слайды](L15-containers-and-orchestration/slides/L15-containers-and-orchestration-slides.tex) · [лабораторная](L15-containers-and-orchestration/lab/LAB15-task.md) |
+| L14 | [Л14. Тестирование и качество](L14-testing/L14-testing.md) | 8 | 58 | 6 | 8 399 | [тезисы](L14-testing/README.md) · [слайды](L14-testing/slides/L14-testing-slides.tex) · [лабораторная](L14-testing/lab/LAB14-task.md) |
+| L15 | [Л15. Контейнер и оркестратор: от образа до публикации](L15-containers-and-orchestration/L15-containers-and-orchestration.md) | 5 | 49 | 0 | 7 322 | [тезисы](L15-containers-and-orchestration/README.md) · [слайды](L15-containers-and-orchestration/slides/L15-containers-and-orchestration-slides.tex) · [лабораторная](L15-containers-and-orchestration/lab/LAB15-task.md) |
 
 Кадров в колоде столько же, сколько пометок `[СЛАЙД n — …]` в сценарии. Листинги — блоки кода в сценарии; на
 слайдах их может быть больше или меньше. Слова прозы считаются без кода, таблиц и пометок; ориентир —

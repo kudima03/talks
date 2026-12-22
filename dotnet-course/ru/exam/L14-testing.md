@@ -198,4 +198,4 @@ BenchmarkDotNet прогревает метод, запускает его мн�
 
 ---
 
-[← Л13](L13-data-access.md) · [Все вопросы](README.md)
+[← Л13](L13-data-access.md) · [Все вопросы](README.md) · [Л15 →](L15-containers-and-orchestration.md)
