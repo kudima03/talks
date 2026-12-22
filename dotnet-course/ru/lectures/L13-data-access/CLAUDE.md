@@ -20,7 +20,7 @@ ADO.NET» (60 frames) and «Л14. EF Core: модель, миграции, за�
 frames). Their last separate state is on the branches
 `docs/lecture-L13-databases-and-ado` and `docs/lecture-L14-ef-core` (PRs #25
 and #26, closed unmerged) — go there for a frame or a paragraph that was cut.
-Testing, which was Л15, is now Л14, and the course is fourteen lectures.
+Testing, which was Л15, is now Л14, and the course was then fourteen lectures (Л15 was added later).
 
 The merge selected and renumbered; it did not rewrite. Every kept frame is the
 original frame, and every kept paragraph is the original paragraph with only

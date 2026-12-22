@@ -14,7 +14,7 @@ Adding, cutting or reordering a frame means renumbering the cues and the README 
 
 ## Scope
 
-The lecture picks up what Л14 §8 left «за рамками курса»: deployment and operation. It is an
+The lecture picks up what Л14 §8 announces as the next lecture: deployment and operation. It is an
 infrastructure lecture taught from the service's side — what the image, the process and the health
 checks must be for an orchestrator to run them — not a Kubernetes course. Kubernetes vocabulary is
 limited to the five words of frames 32–33 (cluster, node, Pod, Deployment, Service); ReplicaSet, Helm,
