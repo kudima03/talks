@@ -54,7 +54,7 @@ the local tool (Л12), Aspire's own deploy is not covered.
 - Frame 35 is one `kubectl` output split into two columns at `template:`; nothing is cut.
 - Frame 47 shows `kubectl rollout` commands **without output**: there was no cluster.
 - **The script has no code blocks.** Every listing on a frame is described in its cue; the index row
-  therefore shows 0 listings. Prose is about 7 200 words, under the 8 500 floor.
+  therefore shows 0 listings. Prose is about 7 300 words, under the 8 500 floor.
 
 ## How it was checked
 
@@ -73,7 +73,8 @@ projects, not committed. Exceptions are marked.
 - 13, 14: `dotnet publish -t:PublishContainer` with the two properties of frame 13. User 1654 is set by the
   SDK; a hand-written Dockerfile on `aspnet:10.0` without `USER` gives root.
 - 22: `docker stop` during a `GET /slow`: the response is 200, then `Exited (0)`.
-- 23: `--memory=512m --cpus=1.5`. Without limits: 12 CPU, 38328 MiB (37 GiB).
+- 23: `--memory=512m --cpus=1.5`; inside, `cpu.max` is `150000 100000` — the 150 ms per 100 ms of the diagram.
+  The 75 + 25 ms split is arithmetic for two busy threads, not a measurement. Without limits: 12 CPU, 38328 MiB (37 GiB).
 - 25, 26: `--memory=256m --memory-swap=256m`, three `POST /leak?mb=100`; frame 26 adds
   `DOTNET_GCHeapHardLimit=0x20000000`. After frame 25 `GET /` still answers 200.
 - 27: `--read-only` — starts and answers.

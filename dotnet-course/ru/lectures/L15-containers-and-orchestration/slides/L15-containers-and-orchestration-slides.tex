@@ -519,9 +519,7 @@ WORKDIR /app
 % 23
 \begin{frame}[fragile]{Рантайм видит лимиты}
   \slidetop
-  \claim{75\,\% лимита памяти --- \hi{куче}; полтора процессора --- это два.}
-
-\begin{lstlisting}[style=bash,basicstyle=\codesm]
+\begin{lstlisting}[style=term,basicstyle=\termsm]
 $ docker run -d --name app --memory=512m --cpus=1.5 helloworld:3f9c2ab
 \end{lstlisting}
 \begin{lstlisting}[style=term,basicstyle=\termsm]
@@ -530,10 +528,34 @@ info: HelloWorld[0]
       GC limit 384 MiB, 2 CPU
 \end{lstlisting}
 
-  \rulegap
-  \aside{Строка лога --- наша, одна при старте. Без лимитов тот же контейнер
-    видит \lo{всю} машину: 12 процессоров и 37 ГиБ --- хотя рядом работают
-    другие.}
+  \vspace{0.5em}
+  \claim{Память ограничивают по \hi{объёму}, процессор --- по \hi{времени}.}
+
+  \vspace{-0.6em}
+  \begin{center}
+    \begin{tikzpicture}[font=\footnotesize]
+      \foreach \y/\n in {0/1,-0.62/2} {
+        \node[anchor=east] at (-0.15,\y) {процессор \n};
+        \draw[draw=accent,fill=accent!25,line width=0.8pt]
+          (0,\y-0.23) rectangle (5.25,\y+0.23)
+          node[midway] {работа 75\,мс};
+        \draw[draw=alt,dashed,fill=white,line width=0.8pt]
+          (5.25,\y-0.23) rectangle (7.0,\y+0.23)
+          node[midway,font=\scriptsize,text=alt] {ожидание};
+      }
+      \draw[hairline,line width=0.8pt] (0,-1.05) -- (7.0,-1.05);
+      \foreach \x in {0,7.0}
+        \draw[hairline,line width=0.8pt] (\x,-1.13) -- (\x,-0.97);
+      \node[below,lbl] at (3.5,-1.05) {период 100\,мс, затем квота
+        выдаётся снова};
+      \node[anchor=west,align=left] at (7.35,-0.31)
+        {\texttt{-{}-cpus=1.5} --- квота\\
+         \hi{150\,мс} на каждые 100\,мс};
+    \end{tikzpicture}
+  \end{center}
+
+  \aside{Один процессор за период отработает не больше 100\,мс. Для 150 нужны
+    \hi{два} --- в логе 2 CPU.}
 \end{frame}
 
 % 24
